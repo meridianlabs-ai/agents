@@ -80,7 +80,7 @@ jobs:
       - uses: meridianlabs-ai/agents/.github/actions/assert-no-persisted-credential@main
       # The checkout must agree with the gate's start: a branch pushed to
       # between the two jobs fails here, before the stand-in agent runs, as
-      # sync-branch's `head-sha` does in the real workflows.
+      # the removed sync-branch composite's `head-sha` did in the agent workflows.
       - name: Check out or create the throwaway branch
         id: base
         env:

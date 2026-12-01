@@ -754,7 +754,7 @@ def test_the_path_smoke_runs_for_both_agent_users():
     wf = (ROOT / ".github" / "workflows" / "codex-path-smoke.yml").read_text()
     assert "user: [codex, claude-agent]" in wf and "SMOKE_USER: ${{ matrix.user }}" in wf
     smoke = (ROOT / "tests" / "codex_path_smoke.sh").read_text()
-    assert 'U=${SMOKE_USER:-codex}' in smoke and 'if [ "$U" = codex ]; then CODEX_HOME_DIR' in smoke
+    assert 'U=${SMOKE_USER:-codex}' in smoke and 'if [ "$U" = claude-agent ]; then' in smoke
 
 
 def test_the_launch_dies_with_sudo_before_it_prepares_anything():

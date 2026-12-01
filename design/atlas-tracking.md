@@ -1,13 +1,16 @@
 # Agent work tracking on Atlas (design)
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). Board stages no longer move automatically. This document is
+> history.
+
 This document designs how agent-driven work becomes **visible** — on a board, an
 issue list, and a dashboard — by maintaining each issue's pipeline stage on the
 org's **Atlas** GitHub Project as work progresses. It builds on the existing
-agents ([`claude.yml`](../.github/workflows/claude.yml),
-[`claude-review.yml`](../.github/workflows/claude-review.yml),
-[`claude-auto.yml`](../.github/workflows/claude-auto.yml)); read
-[auto-agent.md](auto-agent.md) first — most stage transitions hang off the same
-lifecycle events that drive `@auto`.
+agents (`claude.yml`, `claude-review.yml`, `claude-auto.yml`); most stage
+transitions hang off the same lifecycle events that drove `@auto`.
 
 Status: **designed, not built.** Recorded so implementation doesn't relitigate
 the model.
@@ -213,7 +216,7 @@ promotes work by opening an **upstream** PR (`UKGovernmentBEIS/inspect_ai`), and
 - **The upstream tail needs a poll, not events.** Upstream isn't our repo, so we
   can't hook its reviews/merge (and can't push workflows into it — even the
   narrower authorize-marvin-upstream idea in
-  [upstream-review.md](upstream-review.md) is unbuilt). Instead a scheduled job
+  upstream-review.md, removed 2026-12-01, in git history, was never built). Instead a scheduled job
   in the fork (reuse the existing **Sync upstream** cadence) reads upstream's
   *public* PR state — matching on the shared head branch `meridianlabs-ai:<branch>`
   as the join key — and advances the fork issue's stage from the upstream PR's
@@ -770,7 +773,7 @@ Stable IDs to bake in as constants (queried at setup, not per-run):
   flags, and `External` (upstream PR under review; see
   [External review tracking](#external-review-tracking)). A one-time script — or
   fold into
-  [`scripts/enable-claude.sh`](../scripts/enable-claude.sh) so newly-onboarded
+  `scripts/enable-claude.sh` (removed 2026-12-01) so newly-onboarded
   repos get them.
 - **No auto-add workflow needed.** `set-stage` puts agent-touched issues on the
   board itself, and most items are created on Atlas directly anyway. A Projects

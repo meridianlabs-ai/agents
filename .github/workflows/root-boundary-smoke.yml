@@ -47,9 +47,9 @@ jobs:
           persist-credentials: false
       - name: "Control: sudo, the docker socket and Runner.Worker's memory are reachable"
         run: bash tests/root_boundary_smoke.sh before
-      # What claude-review.yml's "Install review sandbox" step does before
-      # the drop on fork-head and external reviews (the package installs
-      # and the user-namespace sysctl need root).
+      # What the removed claude-review.yml's "Install review sandbox" step
+      # did before the drop on fork-head and external reviews (the package
+      # installs and the user-namespace sysctl need root).
       - name: Install bubblewrap as the reviewer's sandbox install does
         run: |
           sudo apt-get update -q

@@ -3,12 +3,14 @@
 # `cache-mode: read` cannot save to the Actions cache when its caller sets
 # no `cache-mode`, on a trusted trigger whose default is write: the one case
 # the platform's low-trust default does not cover, and the shape of every
-# caller stub's call into the agent workflows.
+# caller stub's call into the agent workflows (removed 2026-12-01). It also
+# checks the service refuses a save from a `cache-mode: read` job, which the
+# agent workflows still in other repositories declare.
 #
-# Dispatch only; it needs no secrets and no model. Run it once per change to
-# the agent workflows' cache line and whenever GitHub changes cache-mode
-# semantics, and record the run in design/architecture.md beside the cache
-# bullet. Every entry it creates is deleted at the end, pass or fail.
+# Dispatch only; it needs no secrets and no model. Run it whenever GitHub
+# changes cache-mode semantics, and record the run in design/architecture.md
+# beside the cache bullet. Every entry it creates is deleted at the end,
+# pass or fail.
 name: Cache-mode canary
 
 on:

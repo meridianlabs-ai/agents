@@ -1,5 +1,12 @@
 # Agent jobs get read-only Actions cache access
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). The cache-mode canary stays; agent workflows in other
+> repositories declare the same `cache-mode: read`. Its descriptions of the
+> removed workflows are history.
+
 Status: accepted, 2026-09-23; the three design decisions are settled
 (Ransom, 2026-09-23; see "Decisions"). Implementation plan steps 1 and 2
 (the key, the test, the stubs, the docs and the canary) are implemented in

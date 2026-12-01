@@ -1,5 +1,12 @@
 # Credential separation in the agent workflows
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). This document describes them as they stood before the
+> removal; the gate, agent and land pattern still applies to the workflows
+> in other repositories that call the `emit-landing` and `land` composites.
+
 How the workflows in this repository keep the machine account's credential,
 and every other secret they control, away from content an outsider can
 shape, as they stand on `main` today. Written for someone who
@@ -631,8 +638,8 @@ installation outside a scan window (section 3.5). The
 only.
 
 **`claude-auto.yml`, the CI-fix loop** (`gate` → `fix` → `land`). The gate
-first binds the failed run to its PR (`bind-ci-run`, design/auto-agent.md →
-Binding the failed run to its PR): the run is the workflow_run event's own,
+first binds the failed run to its PR (`bind-ci-run`, the @auto design's
+Binding the failed run to its PR, removed 2026-12-01, in git history): the run is the workflow_run event's own,
 read back from the API as this repository's failed `pull_request` run on the
 named head branch, whose actors (who started it, who re-ran it) are the
 machine account or write-access accounts — the model actions' own actor

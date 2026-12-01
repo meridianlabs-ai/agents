@@ -20,21 +20,20 @@ files here. Disclosure is coordinated with you in the same thread.
 
 ## What this repository is
 
-Reusable GitHub Actions workflows that run coding agents (Claude Code, or
-OpenAI Codex on request) as a dev agent, a reviewer and two autonomous loops,
-plus the composite actions and scripts they share. Meridian repositories and
-the public `meridianlabs-ai/inspect_ai` fork run them through thin stubs
-pinned to this repository's `main`; the `meridianlabs-ai/actions` repository
-builds two more agent workflows on the same composites.
+The composite actions and scripts that agent workflows in other Meridian
+repositories build on (`meridianlabs-ai/actions`, `inspect_flow`,
+`ts-mono`), called at this repository's `main`, plus the Dependabot merge
+job. The reusable agent workflows and their stubs were removed on
+2026-12-01.
 
 ## The Claude GitHub App
 
 The Claude GitHub App is installed only on the repositories Claude Security
-scans, and an org owner keeps it suspended outside scan windows. Nothing in
-these workflows acts as `claude[bot]`: they land as the machine account, and
-the scanner only reads. A push, comment, label, review or pull request by
-`claude[bot]` is unexpected; report it as above. What the App could do
-during a scan window is in THREAT_MODEL.md.
+scans. Since 2026-12-01 it is no longer kept suspended between scans.
+Nothing here acts as `claude[bot]`: the composites land as the machine
+account, and the scanner only reads. A push, comment, label, review or pull
+request by `claude[bot]` is unexpected; report it as above. What the App
+can do while installed is in THREAT_MODEL.md.
 
 ## Threat model
 

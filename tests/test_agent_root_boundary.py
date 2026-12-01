@@ -1,23 +1,19 @@
 """No root for the agent uid (Claude Security finding 4629153, criterion 2;
-design/architecture.md → No root for the agent uid): structural checks on
-the four reusable workflows and tests of the `drop-runner-root` composite's
-fail-closed checks.
+design/architecture.md → No root for the agent uid): the composites that
+keep the agent's uid away from root, and tests of the `drop-runner-root`
+composite's fail-closed checks.
 
-- Claude jobs (`agent`, `review`, `fix`, `fix`): since plan step 5 of
-  design/executed-paths-residual.md the Claude agent runs as the
-  unprivileged `claude-agent` user, which `create-codex-user` makes with no
-  sudo grant and no group beyond `runner`, and the launcher checks from that
-  user before the action step (no sudo, no Docker, Yama ptrace_scope 1 or
-  more) and again inside the agent namespace before the CLI starts. The
-  runner keeps its sudo — the post-agent reclaim needs it — so these jobs no
-  longer run the drop step (decision: Ransom, 2026-09-24, option a), exactly
-  as the codex jobs never did.
-- Codex jobs: the agent uid is `codex`, which `create-codex-user` makes
-  with no sudo grant and no group beyond `runner`, and codex-action starts
-  codex as that user (`safety-strategy: unprivileged-user`, `codex-user:
-  codex`) after the user exists and after its home is reset. The runner
-  keeps its sudo there (the reclaim and codex-usage need it after codex),
-  so the codex jobs do not run the drop step.
+- The Claude agent runs as the unprivileged `claude-agent` user, which
+  `create-codex-user` makes with no sudo grant and no group beyond
+  `runner`, and the launcher checks from that user before the action step
+  (no sudo, no Docker, Yama ptrace_scope 1 or more) and again inside the
+  agent namespace before the CLI starts. The runner keeps its sudo (the
+  post-agent reclaim needs it), so a job that launches the agent this way
+  does not run the drop step (decision: Ransom, 2026-09-24, option a).
+- The codex user gets the same: no sudo grant and no group beyond `runner`.
+
+The structural checks on the four reusable agent workflows were removed
+with those workflows (decision: Ransom, 2026-12-01).
 
 The composite stays, for callers that run an agent as the runner itself.
 `.github/workflows/root-boundary-smoke.yml` runs it on a hosted runner and
@@ -32,46 +28,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = ROOT / ".github" / "workflows"
 COMPOSITE = ROOT / ".github" / "actions" / "drop-runner-root" / "action.yml"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_app_token_minting import AGENT_JOBS, REUSABLE, code_lines, jobs, steps  # noqa: E402
+from test_app_token_minting import code_lines  # noqa: E402
 from test_land_helpers import lift_run, sh  # noqa: E402
 
-CLAUDE_ACTION = "anthropics/claude-code-action@"
-CODEX_ACTION = "openai/codex-action@"
 
-
-def workflow_text(name: str) -> str:
-    return (WORKFLOWS / name).read_text()
-
-
-def claude_job(name: str) -> str:
-    return jobs(workflow_text(name))[AGENT_JOBS[name][0]]
-
-
-# --- Claude jobs --------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", REUSABLE)
-def test_the_claude_job_runs_the_agent_as_claude_agent_and_keeps_runner_sudo(name):
-    job = claude_job(name)
-    assert "drop-runner-root" not in job, "the runner needs its sudo after the agent (the post-agent reclaim)"
-    assert "noroot" not in job and "NOROOT" not in job
-    all_steps = steps(job)
-    agent = [i for i, s in enumerate(all_steps) if CLAUDE_ACTION in s]
-    assert len(agent) == 1
-    # The agent user exists before the launcher, whose wrapper the action
-    # spawns in place of the CLI; the reclaim, which needs the runner's
-    # sudo, comes after the action.
-    user = next(i for i, s in enumerate(all_steps) if "\n        id: agentuser\n" in s)
-    launcher = next(i for i, s in enumerate(all_steps) if "\n        id: launcher\n" in s)
-    reclaim = next(i for i, s in enumerate(all_steps) if "\n        id: agentreclaim\n" in s)
-    assert user < launcher < agent[0] < reclaim
-    assert "          user: claude-agent\n" in all_steps[user]
-    assert "claude-agent-launcher@main" in all_steps[launcher]
-    assert "          path_to_claude_code_executable: ${{ steps.launcher.outputs.executable }}\n" in all_steps[agent[0]]
+# --- the Claude agent's launcher --------------------------------------------------
 
 
 def test_the_launcher_checks_the_agent_uid_has_no_root_before_the_action():
@@ -88,30 +52,7 @@ def test_the_launcher_checks_the_agent_uid_has_no_root_before_the_action():
         assert probe in check, probe
 
 
-# --- codex jobs ---------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", REUSABLE)
-def test_the_codex_job_runs_codex_as_the_codex_user_and_keeps_runner_sudo(name):
-    job = jobs(workflow_text(name))[AGENT_JOBS[name][1]]
-    assert "drop-runner-root" not in job, "the runner needs its sudo after codex (reclaim, codex-usage)"
-    all_steps = steps(job)
-    codex_at = [i for i, s in enumerate(all_steps) if CODEX_ACTION in s]
-    assert len(codex_at) == 1
-    action = all_steps[codex_at[0]]
-    assert "          safety-strategy: unprivileged-user\n" in action
-    assert "          codex-user: codex\n" in action
-    # The user exists, and its home was reset after provisioning, before
-    # codex-action starts it; the reclaim and codex-usage, which need the
-    # runner's sudo, come after it.
-    user = next(i for i, s in enumerate(all_steps) if "\n        id: codexuser\n" in s)
-    home = next(i for i, s in enumerate(all_steps) if "\n        id: codexhome\n" in s)
-    assert user < home < codex_at[0]
-    # (The reviewer commits nothing, so its codex job has no reclaim.)
-    for needle in ("reclaim-codex-workspace@main", "codex-usage@main"):
-        at = [i for i, s in enumerate(all_steps) if needle in s]
-        assert (at or (needle.startswith("reclaim") and name == "claude-review.yml")) and \
-            all(i > codex_at[0] for i in at), needle
+# --- the codex user -------------------------------------------------------------
 
 
 def test_the_codex_user_gets_no_sudo_and_no_group_that_reaches_root():

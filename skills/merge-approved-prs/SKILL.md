@@ -415,9 +415,9 @@ Same flow as above with these substitutions — the branch lives on the
   block; decision recorded in the PR that added this bullet.) An external
   contributor can't author a companion in meridianlabs-ai/ts-mono anyway,
   so that hand-done regeneration is also where you author it.
-- **Cleanup**: there is no fork review PR to close; the hourly sync closes
-  the proxy on merge as usual (external proxies always carry the
-  `Upstream PR` field, its join key).
+- **Cleanup**: there is no fork review PR to close; close the proxy by hand
+  after the merge (the hourly sync that closed it was removed, decision:
+  Ransom, 2026-12-01).
 
 ## PRs that need a ts-mono change
 
@@ -515,10 +515,9 @@ workflow (`.github/workflows/log_viewer.yml`):
    gh project item-edit --id <ITEM_ID> --project-id PVT_kwDOC7YMCM4BU68p \
      --field-id PVTSSF_lADOC7YMCM4BU68pzhKizZM --single-select-option-id 47fc9ee4
    ```
-   (Status field and option ids as in atlas_sync.py; fetch the item id one
-   at a time as in the cleanup section below.) The Atlas
-   sync also self-heals this on its next run, but fixing it inline keeps
-   the board honest while the queue is still working the PR.
+   (Status field and option ids from `gh project field-list 1 --owner
+   meridianlabs-ai`; fetch the item id one at a time as in the cleanup
+   section below.)
 4. **Bump pointer + rebuild dist in one commit**: in the submodule,
    `git fetch origin main && git checkout <squash-sha>`; verify
    `types:generate` is now a no-op; `pnpm install --frozen-lockfile` and
@@ -538,12 +537,9 @@ approval at the new head before step 3.
 
 ## 3. Clean up
 
-- The hourly Atlas sync closes each fork issue, sets `Status: Done`, and
-  clears `Stage` — for items whose **`Upstream PR` field** is set (its join
-  key; promotions missing the field are invisible to it — the #90 lesson).
-  So the fast path is: verify the field is set, then run `/resolve-board` (or
-  just wait for :17). Manual cleanup below is the immediate path or the
-  missing-field fallback.
+- The hourly Atlas sync that closed each fork issue, set `Status: Done` and
+  cleared `Stage` was removed (decision: Ransom, 2026-12-01), so the manual
+  cleanup below is the only path.
 - Issues auto-close and board `Status` auto-moves to Done, but the `Stage`
   field stays at "Merge" — clear it per item:
   ```bash
@@ -555,8 +551,8 @@ approval at the new head before step 3.
 - Close any still-open fork review PRs (meridianlabs-ai/inspect_ai) with a
   comment linking the merged upstream PR.
 - **Then check for newly-ready work**: approvals often land while a set is
-  merging, and the board only reflects them after a sync. Dispatch the Atlas
-  sync (or `/resolve-board`) and re-run step 1 — if new items entered Merge,
-  process them as the next set. Repeat until the queue comes back empty; only
-  then write the final report.
+  merging. Re-run step 1 — if new items entered Merge, process them as the
+  next set. Repeat until the queue comes back empty; only then write the
+  final report. (This step used to dispatch the Atlas sync first; that
+  workflow was removed, decision: Ransom, 2026-12-01.)
 - Report per-PR: what conflicted, how it was resolved, merge commit oid.

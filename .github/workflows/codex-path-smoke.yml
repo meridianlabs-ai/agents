@@ -12,10 +12,10 @@
 #              refuses a workspace venv and an outward workspace symlink, the
 #              grant runs, a "codex" plants sudo/bash/git/find/jq into the
 #              venv and cannot plant into the protected directories, and the
-#              reclaim, codex-usage and the guard complete without running
-#              any planted file. A last `shell: bash` step confirms the
-#              runner's interpreter for later steps was not the planted one
-#              (nothing put the venv on GITHUB_PATH).
+#              reclaim completes without running any planted file. A last
+#              `shell: bash` step confirms the runner's interpreter for later
+#              steps was not the planted one (nothing put the venv on
+#              GITHUB_PATH).
 #   mechanism  the control: puts the workspace venv on GITHUB_PATH the way
 #              provision-fallback used to, plants a harmless `bash` there,
 #              and shows the runner choosing it as the interpreter of the
@@ -34,8 +34,6 @@ on:
       - ".github/actions/assert-runner-only-path/**"
       - ".github/actions/create-codex-user/**"
       - ".github/actions/reclaim-codex-workspace/**"
-      - ".github/actions/codex-usage/**"
-      - ".github/actions/unresolved-merge-guard/**"
       - "tests/codex_path_smoke.sh"
       - ".github/workflows/codex-path-smoke.yml"
 

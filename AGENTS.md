@@ -8,20 +8,16 @@ implemented**; there is no shared block here yet.)
 
 ## What this repo is
 
-Shared agent infrastructure for Meridian: reusable GitHub Actions workflows that
-run Claude Code, the thin stubs that call them, a rollout script, and design
-docs. Caller repos reference the reusable workflows `@main`, so changes here
-take effect on every repo's next run.
+Shared agent infrastructure for Meridian: composite actions that other
+repositories' workflows call, the Dependabot merge job, hosted canaries,
+local skills and design docs. The reusable agent workflows (`claude.yml`,
+`claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), this
+repo's own caller stubs, the example stubs, the rollout script and the
+hourly Atlas sync were removed (decision: Ransom, 2026-12-01): agent work
+runs from maintainers' workstations. The conventions below that describe
+the agent jobs now apply to the composites and to the workflows elsewhere
+that still call them.
 
-- `.github/workflows/claude.yml` — reusable dev-agent workflow (`@claude`).
-- `.github/workflows/claude-review.yml` — reusable reviewer workflow (`@review`).
-- `.github/workflows/*-stub.yml` — this repo's OWN caller stubs (dogfood): the
-  agents run here too. `-stub` suffix because the canonical stub filenames are
-  taken by the reusable definitions; keep them in sync with `examples/`. The
-  @auto stub has both halves: its CI-fix half watches `tests` (below). Every
-  job sets a `provision` recipe (`uv sync --frozen`: uv.lock's dev group,
-  pytest and pytest-xdist, on the Python `tests` uses) so the agents can run
-  the suite; the examples leave it commented.
 - `.github/workflows/dependabot-merge.yml` — the hourly Dependabot merge job
   (`.github/scripts/dependabot_merge.py`, policy in
   `.github/dependabot-merge-policy.yml`): as the GitHub App
@@ -33,33 +29,35 @@ take effect on every repo's next run.
 - `.github/workflows/tests.yml` — this repo's CI (workflow `name: tests`): the
   full suite, `python3 -m pytest -n auto`, on every PR and push to main, with
   a read-only token and no secrets (see Testing a change).
-- `.github/actions/*` — composite actions holding step logic shared across the
-  reusable workflows (`set-stage`, `sync-branch`, `assert-no-persisted-credential`,
-  `reset-origin-url`, `create-codex-user`, `assert-runner-only-path`,
-  `reclaim-codex-workspace`, `import-codex-final`, `claude-agent-launcher`,
-  `unresolved-merge-guard`, `provision-fallback`,
-  `reset-auto-counters`, `disarm-auto-loop`, `verify-auto-labeler`,
-  `qualify-commit-refs`,
-  `compose-settings`, `dev-agent-context`, `npm-pins`,
-  `drop-runner-root`, `openai-wif-proxy`,
-  `bind-ci-run`, `post-pr-comment`, `resolve-reported-threads`,
-  `pr-feedback-context`, `emit-landing`, `land`).
+- `.github/actions/*` — composite actions (`assert-no-persisted-credential`,
+  `create-codex-user`, `provision-fallback`, `claude-agent-launcher`,
+  `reclaim-codex-workspace`, `import-codex-final`, `model-provenance`,
+  `emit-landing`, `land`, `assert-runner-only-path`, `post-pr-comment`,
+  `set-stage`, `npm-pins`, `drop-runner-root`, `reset-origin-url`).
+  Four workflows in other repositories call the first nine at `@main`
+  (meridianlabs-ai/actions `inspect-ai-ci-perf.yml` and
+  `triage-test-failures.yml`, meridianlabs-ai/inspect_flow
+  `inspect-update.yml`, meridianlabs-ai/ts-mono `dependabot-fix.yml`);
+  `create-codex-user`, `claude-agent-launcher` and
+  `reclaim-codex-workspace` use `assert-runner-only-path`, and `land` uses
+  `post-pr-comment` and `set-stage`; the canary uses `npm-pins`. They are
+  removed once those four workflows are replaced.
   Referenced fully-qualified
   (`meridianlabs-ai/agents/.github/actions/<name>@main`) so they resolve
-  regardless of what the job checked out; put step bodies that would otherwise
-  be copied between `claude.yml`, `claude-auto.yml` and `claude-auto-review.yml`
-  here rather than letting the copies drift.
+  regardless of what the job checked out.
   `emit-landing` (end of the untrusted agent job: bundle + manifest →
   artifact) and `land` (the trusted land job's body: validate, push, post,
   stage) are the landing plumbing from #79 — design/architecture.md → Landing
   job; the manifest schema is in `.github/actions/emit-landing/README.md`.
 - `.github/scripts/validate_manifest.py` — the land job's manifest validator
-  (stdlib only; fails closed). `tests/` holds its pytest suite and the
-  `land` helpers' tests — the repo's only unit tests: `python3 -m pytest -n
-  auto` from the root.
-- `examples/` — stubs copied into caller repos by `scripts/enable-claude.sh`.
+  (stdlib only; fails closed). `tests/` holds its pytest suite, the
+  composites' tests and the skills' tests: `python3 -m pytest -n auto` from
+  the root.
+- `examples/landing-smoke.yml` — a smoke test for `emit-landing` and `land`,
+  copied to a branch to run.
 - `design/` — rationale and history; read [design/architecture.md](design/architecture.md)
-  before changing how the agents work.
+  before changing how the composites work. Its descriptions of the removed
+  workflows are history.
 
 ## Conventions
 
@@ -87,33 +85,17 @@ take effect on every repo's next run.
   refs are NATIVE here (PRs base on the default branch, unlike the fork),
   so GitHub creates the Development chip and closes the issue on merge —
   no chip sweep involved; `Refs #N` stays for PRs that must not close
-  their issue. Stage moves come from the agent workflows; stage cleanup on
-  close is manual (see design/atlas-tracking.md → Deferred — no hourly sync
-  reconciliation for this repo's items).
-- **Do NOT label PRs `auto`, and do not post `@auto`** (policy: Ransom,
-  2026-09-11 — reverses the 2026-08-27 default of labeling every PR
-  `auto` so the review-fix loop drove rounds to convergence). Agent work
-  and review happen outside the GitHub-hosted autonomous loop, which is
-  not engaged on new PRs. The `@auto` workflows themselves stay in place
-  for now — this is a policy change, not a removal. Every PR requires
-  agent review before merge; include a short review summary in its PR
-  description and address findings on the branch. If a PR does carry the
-  label (a Marvin-opened PR from an `auto` issue inherits it), don't
-  race the loop — it is serialized per PR, and a session push mid-round
-  invalidates its state.
+  their issue. Stage moves and stage cleanup on close are manual.
+- **Every PR requires agent review before merge**; include a short review
+  summary in its PR description and address findings on the branch.
 
-- **The `@main` contract is load-bearing.** Every caller repo's stub calls these
-  workflows at `@main`, so a change merged here is live everywhere immediately.
-  Change deliberately; prefer backward-compatible edits to reusable-workflow
-  inputs.
-- **Permissions live in the `settings` input** (inline Claude Code
-  `settings.json`), not `--allowedTools`. Keep them allow-lists; the reviewer
-  carries a `deny` overlay. See design/architecture.md → Permissions.
-- **Every reusable agent workflow declares top-level `cache-mode: read`**
-  (Claude Security 4629157; design/agent-cache-scope.md): agent jobs restore
-  the caller's caches and never save one. Never add a write-capable
-  `cache-mode` anywhere in `.github/workflows/` or `examples/`, and keep the
-  stubs' calling jobs capped at `read` (tests/test_cache_mode.py; the
+- **The `@main` contract is load-bearing.** Workflows in other repositories
+  call the composites at `@main`, so a change merged here is live there
+  immediately. Change deliberately; prefer backward-compatible edits to
+  composite inputs.
+- **No write-capable `cache-mode`** (Claude Security 4629157;
+  design/agent-cache-scope.md): never add one anywhere in
+  `.github/workflows/` or `examples/` (tests/test_cache_mode.py; the
   canary's control job is its one listed exception).
 - **No git credential is ever written to the workspace** (issue #61,
   2026-09-09): every checkout runs `persist-credentials: false`, and every
@@ -131,8 +113,8 @@ take effect on every repo's next run.
   `.git/config`, and never put a token in a URL or an `http.*.extraheader`.
   A URL credential WINS over a
   helper (git never consults one when the URL carries auth). The action
-  rewrites `remote.origin.url` to carry its token, which in every reusable
-  workflow is the job token (`github_token: ${{ github.token }}`); the
+  rewrites `remote.origin.url` to carry its token, which in every agent
+  job must be the job token (`github_token: ${{ github.token }}`); the
   launcher's wrapper resets the URL before the Claude agent starts, and
   nothing after the post-agent reclaim fetches or pushes, so the
   post-agent `reset-origin-url` step is retired (design/untrusted-agent-job.md
@@ -154,11 +136,9 @@ take effect on every repo's next run.
   to the restored config (hooks and the index are files a restore cannot
   cover, and `git fetch`/`git status` run hooks too, not just `git
   commit`) — so keep every later git-running step gated on its success
-  (guard, commit/landing, the loops' manifest composer and emit-landing;
-  the Surface steps set their
-  error on `!= success`, not `= failure`, so a reclaim cancelled mid-run
-  skips their git calls too) and put nothing that runs git between codex
-  and it. Right after it, `import-codex-final` copies codex's final
+  (a step that reports the reclaim's failure tests `!= success`, not
+  `= failure`, so a reclaim cancelled mid-run skips its git calls too) and
+  put nothing that runs git between codex and it. Right after it, `import-codex-final` copies codex's final
   message out of the codex-owned `$RUNNER_TEMP/codex` (opened once with
   `O_NOFOLLOW`, refused unless a regular codex-owned file) to
   `$RUNNER_TEMP/codex-final.md`; every later reader — the commit subject,
@@ -203,68 +183,39 @@ take effect on every repo's next run.
   design/architecture.md → No persisted git credentials,
   design/codex-engine.md → Hook-safe landing and → Runner-side search
   path.
-- **One untrusted job per engine** (Claude Security findings 4628446 and
-  4629153, 2026-09-22): each reusable workflow has a Claude job (`agent`,
-  `review`, `fix`) and a codex job (`agent-codex`, `review-codex`,
-  `fix-codex`), the gate's `engine` output selecting one at the job level,
-  and the land job `needs` both. No job references `OPENAI_API_KEY` (step 7
-  of design/untrusted-agent-job.md): each codex job runs `openai-wif-proxy`
-  as `runner`, after `Set up Node for codex-action` and before `Create codex
-  user`, which exchanges the job's OIDC token for a short-lived OpenAI
-  service-account token and forwards codex-action's proxy (given a fixed
-  placeholder key and the step's `endpoint`) to api.openai.com with it, so
-  the codex jobs request `id-token: write`. Never add a secret reference
-  to an agent job: a referenced secret reaches the runner whatever the
-  step's `if:` says. The OpenAI mapping matches only the four reusable
-  workflows at `refs/heads/main` and the stubs' events, through two
-  booleans the identity provider derives; adding an agents workflow or a
-  trigger event means editing the provider's transforms, not the mapping.
-  In an agent job of either engine nothing
-  from the checkout runs as the runner: no `uses: ./...` (a caller's
-  `claude-setup` is never run), and provisioning is `provision-fallback`
-  with the engine's agent user (plus the caller's `provision`, else
-  `codex_provision`, as `recipe`). In a codex job it is placed after
-  `Create codex user` and followed by `Reset codex home`
-  (`create-codex-user` with `mode: reset-home`: codex processes killed,
-  `~codex/.codex` re-created) before the codex-action step. In a Claude job
-  (design/executed-paths-residual.md → Shape of a Claude job) it is
-  `user: claude-agent`, placed after `Create agent user`
-  (`create-codex-user` with `user: claude-agent`; the reviewer's sandboxed
-  paths pass `grant: none` and skip provisioning), followed by the
-  pre-agent reclaim (`reclaim-codex-workspace` with `user: claude-agent`),
-  then `claude-agent-launcher`, whose `executable` output the
-  claude-code-action step names as `path_to_claude_code_executable` (with
+- **The agent job's shape** (Claude Security findings 4628446 and 4629153,
+  2026-09-22; design/executed-paths-residual.md → Shape of a Claude job):
+  the removed reusable workflows ran one untrusted job per engine, and the
+  composites still encode that job's shape for the workflows that call
+  them. Never add a secret reference to an agent job: a referenced secret
+  reaches the runner whatever the step's `if:` says. In an agent job
+  nothing from the checkout runs as the runner: no `uses: ./...`, and
+  provisioning is `provision-fallback` with the engine's agent user (and
+  the caller's recipe as `recipe`). In a Claude job it is `user:
+  claude-agent`, placed after `create-codex-user` with `user:
+  claude-agent`, followed by the pre-agent reclaim
+  (`reclaim-codex-workspace` with `user: claude-agent`), then
+  `claude-agent-launcher`, whose `executable` output the claude-code-action
+  step names as `path_to_claude_code_executable` (with
   `classify_inline_comments: "false"`); the post-agent reclaim is that
-  step's first successor, and every later git-running step is gated on it,
-  as on the codex path. The runner keeps its sudo in both (the reclaims
-  need it); the agent's uid never has it, and the Claude launcher checks
-  that before the action step and again inside the agent's namespace.
-  This uid machinery (the agent user, the reclaims, the kill loops, the
-  PATH checks) is no longer the boundary on the Claude jobs: since the
-  Claude GitHub App's uninstall (2026-10-01) a Claude job holds nothing
-  the agent may not have, so a runner compromise there gains nothing
-  (outside a scan window, below). It
-  stays as defence in depth and hygiene (it makes the bundle and landing
-  files the agent's final state), so keep the rules above anyway. The same
-  holds on the codex jobs since step 7 of design/untrusted-agent-job.md:
-  their runner holds no model key, only the federated OpenAI credential.
-  Once the agent user exists the runner writes nothing into the workspace
-  until the reclaim: prompt files go to `$RUNNER_TEMP`, a `settings` file
-  is read before the user is created, and `.git/info/exclude` is appended
-  by the codex prep step before the user is created. The agent's files
-  reach the runner only through `import-codex-final` after the reclaim (the
-  codex final message; the Claude agent's landing directory, `dir` mode,
-  imported only when the launcher succeeded and the Claude step was
-  entered, so files a failed provisioning left there are never read). A
-  step that must exist on both engines
-  is copied into both jobs (the checkout, assert, base and sync steps
-  already are); the composers and Surface steps are per-engine.
-  `tests/test_engine_job_isolation.py` enforces all of this.
+  step's first successor, and every later git-running step is gated on it.
+  In a codex job provisioning comes after `Create codex user` and is
+  followed by `Reset codex home` (`create-codex-user` with `mode:
+  reset-home`) before the codex-action step. The runner keeps its sudo
+  (the reclaims need it); the agent's uid never has it, and the Claude
+  launcher checks that before the action step and again inside the agent's
+  namespace. Once the agent user exists the runner writes nothing into the
+  workspace until the reclaim, and the agent's files reach the runner only
+  through `import-codex-final` after the reclaim. This uid machinery is
+  defence in depth and hygiene, not the boundary, since the Claude GitHub
+  App's uninstall (2026-10-01); keep the rules anyway.
+  `tests/test_engine_job_isolation.py`, `tests/test_codex_path.py` and
+  `tests/test_claude_agent_launcher.py` test the composites.
 - **The WIF IDs in the workflows are identifiers, not secrets** — don't treat
   them as sensitive, and don't add API-key secrets; auth is Workload Identity
   Federation.
-- **Keep the README user-facing** (how to use the agents) and put rationale /
-  operator detail in `design/`.
+- **Keep the README user-facing** (what the repo holds and how to use it)
+  and put rationale / operator detail in `design/`.
 - Match existing YAML style; GitHub-expression splices (`${{ … && … || '' }}`)
   are how optional flags are composed into `claude_args`.
 
@@ -277,37 +228,31 @@ is in [THREAT_MODEL.md](THREAT_MODEL.md).
   controls, in any job that runs an agent or code from a checkout the org
   does not fully control. Not in `env:`, not as an action input, not through
   a composite. The model credential is the one known exception, and it is
-  workload identity federation only: Anthropic's, and OpenAI API
-  Platform's for the codex jobs (a project service-account token exchanged
-  from the job's OIDC token, at most an hour and never beyond it, held by
-  the `openai-wif-proxy` forwarder; step 7 of
-  design/untrusted-agent-job.md). No long-lived model key is referenced by
-  any job. How an agent job provisions is under "One untrusted job per
-  engine" above. Every claude-code-action step
+  workload identity federation only. No long-lived model key is
+  referenced by any job. How an agent job provisions is under "The agent
+  job's shape" above. Every claude-code-action step
   passes `github_token: ${{ github.token }}`, and a job requests
   `id-token: write` only where it uses Workload Identity Federation. The
   Claude GitHub App was uninstalled on 2026-10-01 (step 6 of that
   design). Since 2026-10-05 it is installed only on the repositories
-  Claude Security scans, and kept suspended outside scan windows
-  (decision: Ransom, 2026-10-05; design/architecture.md → Claude GitHub
-  App scan windows). THREAT_MODEL.md's guarantees rest on that: while its
-  installation is active, any job there with `id-token: write` can mint
-  its token, which has Workflows write. `claude[bot]` is trusted nowhere,
+  Claude Security scans (decision: Ransom, 2026-10-05; design/architecture.md
+  → Claude GitHub App scan windows). It is no longer kept suspended between
+  scans (decision: Ransom, 2026-12-01): while its installation is active,
+  any job there with `id-token: write` can mint its token, which has
+  Workflows write. `claude[bot]` is trusted nowhere,
   and any `claude[bot]` activity is unexpected. A new OIDC
   trust, whether a cloud role, a publisher or a model provider, pins
   `job_workflow_ref` or its own workflow file and never matches on
   `repository_owner` alone.
 - The Anthropic federation rule (`fdrl_01GpNgJm9jE6ZfvcqoJYQL2Y`) admits
-  only the workflows it names, each at `refs/heads/main`: this repo's four
-  reusable workflows by `job_workflow_ref`, and the three direct callers
-  (inspect_flow `inspect-ai-main-failure.yml` and `inspect-update.yml`,
-  ts-mono `dependabot-fix.yml`) by `workflow_ref` (decision: Ransom,
-  2026-09-30; applied 2026-10-01; design/architecture.md → Why the IDs
-  aren't secrets). A new workflow that calls claude-code-action directly
-  needs its own entry in the rule, made by an org admin in the Anthropic
-  Console. Renaming a reusable workflow, or calling one at a ref other than
-  `main`, gets its token exchange refused until the rule is changed to
-  match.
+  only the workflows it names, each at `refs/heads/main`: the three direct
+  callers (inspect_flow `inspect-ai-main-failure.yml` and
+  `inspect-update.yml`, ts-mono `dependabot-fix.yml`) by `workflow_ref`
+  (decision: Ransom, 2026-09-30; applied 2026-10-01; design/architecture.md
+  → Why the IDs aren't secrets). Its entries for this repo's four reusable
+  workflows name files removed on 2026-12-01. A new workflow that calls
+  claude-code-action directly needs its own entry in the rule, made by an
+  org admin in the Anthropic Console.
 - No `${{ inputs.* }}`, event text or step output inside a `run:` block; pass
   it through `env:` and expand it as a quoted variable.
   The skills under `skills/` that a maintainer's local agent runs with their
@@ -324,7 +269,6 @@ is in [THREAT_MODEL.md](THREAT_MODEL.md).
 - Mint the machine account's token first in each trusted job, with the
   narrowest `repositories` and `permission-*` inputs, and read it from
   `steps.mint.outputs.token` only.
-- Stubs pass secrets as explicit one-key entries, never `secrets: inherit`.
 - Run `actionlint` as well as `python3 -m pytest -n auto` (Testing a change)
   before opening the PR.
 
@@ -335,36 +279,20 @@ covers): `uv sync --locked`, then `uv run python3 -m pytest -n auto` from
 the root (pytest and pytest-xdist come from uv.lock). `-n auto` runs one worker per core; the suite spends
 its time starting processes, so a serial run takes several times longer.
 Without pytest-xdist, or for a single file or test, leave `-n auto` out.
-Run it before pushing any change to a workflow, composite, stub, example or
-script. CI runs the same command
+Run it before pushing any change to a workflow, composite, example,
+skill or script. CI runs the same command
 on every PR and every push to main (`.github/workflows/tests.yml`, check
 `tests / pytest`; no secrets, read-only token), so drift between the
-reusable workflows and the tests that lift their steps shows up on the PR.
+composites and the tests that lift their steps shows up on the PR.
 
-What that check covers is the workflows as text and their lifted `run:`
-steps against stubs: the validator, the composites' scripts, the gates' trust
-decisions, the structural rules (engine-job isolation, token minting, the
-codex PATH boundary). What it does not cover is a live run — GitHub's
-expression evaluation, the real actions, auth, the models. Those are still
-validated by triggering the agents and by the hosted canaries and smoke
-runs (`codex-path-smoke.yml`, `root-boundary-smoke.yml`,
-`engine-isolation-canary.yml`, `cache-mode-canary.yml`):
-
-- Comment `@claude …` (or add the `claude` label) on an issue/PR in the
-  inspect_ai fork to exercise the dev agent; `@review` on a PR for the reviewer.
-- Which model actually served a run is in the run's job summary ("Model
-  provenance" table, per-model token counts), and a machine-account note lands
-  on the issue/PR when an unexplained non-requested model served tokens (a
-  subagent the agent launched on an explicit model is attributed, not flagged)
-  or the result reads like a classifier refusal. Cost, duration and turn count
-  are on the line under that table. The summary's served-by column is
-  `modelUsage` — **not** the init line, which echoes the requested model even
-  when the model fallback fired. The transcript is NOT uploaded as an artifact
-  (it carries every command output and file the agent read — see
-  design/architecture.md → No transcript artifacts); the job log and the
-  `Surface agent errors` comment are the after-the-fact record.
-- Auth/permission failures surface in that comment, the job log, and the
-  Anthropic Console → Workload identity → Authentication events.
+What that check covers is the workflows and composites as text and their
+lifted `run:` steps against stubs: the validator, the composites' scripts,
+the codex PATH boundary. What it does not cover is a live run — GitHub's
+expression evaluation, the real actions, auth, the models. Those are
+validated by the hosted canaries and smoke runs (`codex-path-smoke.yml`,
+`root-boundary-smoke.yml`, `engine-isolation-canary.yml`,
+`cache-mode-canary.yml`) and by the runs of the workflows in other
+repositories that call the composites.
 
 ## Don't
 

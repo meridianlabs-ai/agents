@@ -1,5 +1,12 @@
 # Closing the executed-paths residual (finding 4628446, criterion 2)
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). The launcher, the agent user and the reclaims this design
+> built remain as composites that workflows in other repositories call. Its
+> descriptions of the removed workflows are history.
+
 Status: proposed, 2026-09-23. Issue: none (task from Ransom, 2026-09-23).
 Author: agent (Claude), reviewed by Codex; see the PR. Builds on PR #149
 (`security/agent-land-executed-paths`, open when this was written), which

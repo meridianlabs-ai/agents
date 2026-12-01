@@ -1,6 +1,6 @@
 # The called half of the cache-mode canary (design/agent-cache-scope.md →
 # Testing); `cache-mode-canary.yml` calls it and checks what it left. It
-# declares the same top-level key as the four agent workflows and probes
+# declares the same top-level key as the four agent workflows did and probes
 # what a job of such a workflow can do with the cache: the mode a node step
 # sees, and a save from each kind of client. It needs no secrets, no model
 # and no network beyond GitHub.
@@ -9,7 +9,7 @@ name: Cache-mode canary (reusable)
 on:
   workflow_call:
 
-# The line under test, as the agent workflows declare it.
+# The line under test, as the agent workflows declared it.
 cache-mode: read
 
 permissions: {}
