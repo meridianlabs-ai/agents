@@ -11,9 +11,8 @@ repo does it for every participating repo, so no repo needs its own workflow
 file or config to take part. A bump merges only when the merge policy allows
 it and the required checks pass. Anything else stays open for a person.
 
-Out of scope: the security-alert PRs that ts-mono's `dependabot-fix` workflow
-opens, GitHub Actions bumps (see [Identity](#identity-and-credentials)), and
-inspect_ai on UKGovernmentBEIS.
+Out of scope: GitHub Actions bumps (see [Identity](#identity-and-credentials))
+and inspect_ai on UKGovernmentBEIS.
 
 ## How it fits together
 
