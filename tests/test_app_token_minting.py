@@ -1,11 +1,12 @@
-"""The machine account's token where it is still minted, and the retired PAT.
+"""Machine-account credentials in this tree, and the retired PAT.
 
 The reusable agent workflows that minted the GitHub App's token in their
-gate and land jobs were removed (decision: Ransom, 2026-12-01). What stays:
+gate and land jobs were removed, and the Marvin credentials are leaving
+GitHub Actions (decision: Ransom, 2026-12-01). What stays:
 
 - the landing smoke example (examples/landing-smoke.yml), which exercises
-  the kept `emit-landing` and `land` composites, mints its token
-  unconditionally, as a land job must;
+  the kept `emit-landing` and `land` composites, needs no secret: its land
+  job writes with its own job token, and only that job has write scopes;
 - no workflow or composite hardcodes the User's identity in a `git config`;
 - no tracked file outside `design/` (history) names the retired PAT.
 
@@ -21,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 EXAMPLES = ROOT / "examples"
 
-TOKEN_EXPR = "steps.mint.outputs.token"
 # Split so this file is not itself a hit for the retired secret's name.
 PAT = "MARVIN_" + "TOKEN"
 
@@ -47,12 +47,6 @@ def steps(job: str) -> list:
     return [body[s:(starts[i + 1] if i + 1 < len(starts) else len(body))] for i, s in enumerate(starts)]
 
 
-def mint_step(job: str) -> str:
-    mints = [s for s in steps(job) if "\n        id: mint\n" in s]
-    assert len(mints) == 1, "exactly one mint step"
-    return mints[0]
-
-
 def workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text()
 
@@ -67,12 +61,20 @@ def test_no_workflow_or_composite_hardcodes_the_user_identity_in_git_config():
     assert offenders == []
 
 
-def test_landing_smoke_mints_unconditionally_like_the_land_jobs():
-    land = jobs((EXAMPLES / "landing-smoke.yml").read_text())["land"]
-    mint = mint_step(land)
-    assert not re.search(r"^        if:", mint, re.M)
-    assert not [line for line in code_lines(land) if "HAS_APP_SECRETS" in line]
-    assert f"          token: ${{{{ {TOKEN_EXPR} }}}}\n" in land
+def test_landing_smoke_runs_on_job_tokens_with_writes_only_in_land():
+    text = (EXAMPLES / "landing-smoke.yml").read_text()
+    assert not [line for line in code_lines(text) if "secrets." in line]
+    assert "create-github-app-token" not in text
+    top = text[:text.index("\njobs:\n")]
+    assert "permissions:\n  contents: read\n  issues: read\n  pull-requests: read\n" in top
+    by_name = jobs(text)
+    land = by_name["land"]
+    assert ("    permissions:\n      contents: write\n      issues: write\n"
+            "      pull-requests: write\n") in land
+    assert "          token: ${{ github.token }}\n" in land
+    # The stand-in agent job and the gate keep the read-only default.
+    for name in ("gate", "agent"):
+        assert "    permissions:" not in by_name[name], name
 
 
 def test_the_retired_pat_is_named_only_by_design_history():

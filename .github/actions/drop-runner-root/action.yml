@@ -53,11 +53,11 @@ description: >-
   of which is root by other means and cannot be dropped from a running
   process. A failure fails the step, so the agent step (gated on success)
   never starts, and the job's Surface step reports it. Nothing after the
-  agent step in these jobs uses sudo or docker (reset-origin-url,
-  model-provenance, the Surface and landing steps); the codex jobs do not
+  agent step in these jobs uses sudo or docker (model-provenance, the
+  Surface and landing steps); the codex jobs do not
   run this step, because the agent there is the separate `codex` user,
   which never had sudo, and the runner needs its sudo after codex (the
-  reclaim, codex-usage).
+  reclaim).
 
   Every command runs by the system PATH (`system-path`), pinned before the
   first one: provisioning may have prepended a workspace venv to the job

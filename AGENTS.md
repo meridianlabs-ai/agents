@@ -33,14 +33,15 @@ to the composites and to the workflows elsewhere that still call them.
   `create-codex-user`, `provision-fallback`, `claude-agent-launcher`,
   `reclaim-codex-workspace`, `import-codex-final`, `model-provenance`,
   `emit-landing`, `land`, `assert-runner-only-path`, `post-pr-comment`,
-  `set-stage`, `npm-pins`, `drop-runner-root`, `reset-origin-url`).
+  `set-stage`, `npm-pins`, `drop-runner-root`).
   Four workflows in other repositories call the first nine at `@main`
   (meridianlabs-ai/actions `inspect-ai-ci-perf.yml` and
   `triage-test-failures.yml`, meridianlabs-ai/inspect_flow
   `inspect-update.yml`, meridianlabs-ai/ts-mono `dependabot-fix.yml`);
   `create-codex-user`, `claude-agent-launcher` and
   `reclaim-codex-workspace` use `assert-runner-only-path`, and `land` uses
-  `post-pr-comment` and `set-stage`; the canary uses `npm-pins`. They are
+  `post-pr-comment` and `set-stage`; the canary uses `npm-pins` and
+  root-boundary-smoke uses `drop-runner-root`. They are
   removed once those four workflows are replaced.
   Referenced fully-qualified
   (`meridianlabs-ai/agents/.github/actions/<name>@main`) so they resolve
@@ -74,11 +75,9 @@ to the composites and to the workflows elsewhere that still call them.
   the board's working views filter on `assignee:@me`, so an unassigned
   item is invisible to him. Add with:
   `gh api graphql -f query='mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' -f p=PVT_kwDOC7YMCM4BU68p -f c=<node_id>`.
-  Anchored agent PRs (`claude/issue-N-*` branches) get NO card — the board's
-  model is track-the-issue, link-the-PR; their issue is the card. If you
-  notice an untracked open item, backfill it. (Deliberately instructions,
-  not a workflow: creators here are instruction-bound sessions or anchored
-  loop PRs, and a board-add workflow would need org-PAT secrets on
+  If you notice an untracked open item, backfill it. (Deliberately
+  instructions, not a workflow: creators here are instruction-bound
+  sessions, and a board-add workflow would need org-PAT secrets on
   pull_request_target for near-zero marginal coverage — decision: Ransom,
   2026-08-26.) PRs fixing a tracked issue should say `Fixes #N`: closing
   refs are NATIVE here (PRs base on the default branch, unlike the fork),
@@ -115,10 +114,9 @@ to the composites and to the workflows elsewhere that still call them.
   rewrites `remote.origin.url` to carry its token, which in every agent
   job must be the job token (`github_token: ${{ github.token }}`); the
   launcher's wrapper resets the URL before the Claude agent starts, and
-  nothing after the post-agent reclaim fetches or pushes, so the
-  post-agent `reset-origin-url` step is retired (design/untrusted-agent-job.md
-  → What stays in the untrusted job; the composite stays for direct
-  callers). Keep the post-agent reclaim directly after the action step,
+  nothing after the post-agent reclaim fetches or pushes, so no step
+  resets the URL after the agent (design/untrusted-agent-job.md → What
+  stays in the untrusted job). Keep the post-agent reclaim directly after the action step,
   `always()`-gated on the agent user's creation, and put no git call
   between the action and the reclaim. On the
   codex path, the
@@ -141,14 +139,13 @@ to the composites and to the workflows elsewhere that still call them.
   message out of the codex-owned `$RUNNER_TEMP/codex` (opened once with
   `O_NOFOLLOW`, refused unless a regular codex-owned file) to
   `$RUNNER_TEMP/codex-final.md`; every later reader — the commit subject,
-  `resolve-reported-threads`, the summary body — takes that copy, and no
+  the summary body — takes that copy, and no
   runner-side step opens a path under the codex-owned dir (finding
   4628447: a planted symlink would have had the runner publish its
   target). The landing steps additionally pin
   `GIT_DIR`/`GIT_COMMON_DIR`/`GIT_WORK_TREE`, `GIT_CONFIG_GLOBAL=/dev/null`
-  and the same two `core.*` keys by env as belt and braces; the guard pins
-  the git dir, `GIT_CONFIG_GLOBAL` and `core.fsmonitor=false` the same way
-  (`ls-files` runs no hooks); and every post-codex `git status` passes
+  and the same two `core.*` keys by env as belt and braces; and every
+  post-codex `git status` passes
   `--ignore-submodules=dirty`; keep all of that when touching them. **The
   job PATH is part of the same machinery** (finding 4628448, 2026-09-22;
   hygiene, but kept, since step 7 of design/untrusted-agent-job.md left
@@ -205,9 +202,13 @@ to the composites and to the workflows elsewhere that still call them.
   launcher checks that before the action step and again inside the agent's
   namespace. Once the agent user exists the runner writes nothing into the
   workspace until the reclaim, and the agent's files reach the runner only
-  through `import-codex-final` after the reclaim. This uid machinery is
-  defence in depth and hygiene, not the boundary, since the Claude GitHub
-  App's uninstall (2026-10-01); keep the rules anyway.
+  through `import-codex-final` after the reclaim. Where no active Claude
+  GitHub App installation can exchange the runner's OIDC credential, this
+  uid machinery is defence in depth and hygiene, not the boundary. In a
+  repository where an installation is active (the App is no longer
+  suspended between scans, below), it is a credential boundary: the
+  launcher keeps the runner's OIDC request credentials out of the agent's
+  environment. Keep the rules either way.
   `tests/test_engine_job_isolation.py`, `tests/test_codex_path.py` and
   `tests/test_claude_agent_launcher.py` test the composites.
 - **The WIF IDs in the workflows are identifiers, not secrets** — don't treat

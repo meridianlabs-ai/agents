@@ -1,7 +1,14 @@
 # Smoke test for the landing plumbing (issue #79 → Verification 2). NOT a
 # caller stub: copy it to .github/workflows/landing-smoke.yml on a branch to
 # run it, and delete that copy before merging. It runs the three-job shape
-# on a throwaway branch with a plain `git commit` standing in for the agent:
+# on a throwaway branch with a plain `git commit` standing in for the agent.
+# Create the throwaway branch from the default branch before the first run:
+# a branch the run creates starts from the copy's branch, and land refuses a
+# push whose diff from the default branch adds a workflow.
+# GitHub dispatches a workflow that is not on the default branch only by
+# its numeric ID, which exists after the copy has run once on another
+# event: give the copy a `push` trigger whose jobs are skipped, push, then
+# `gh workflow run <id> --ref <copy's branch>`.
 #
 #   gate  (trusted)   -> records the run's start (the throwaway branch's tip
 #                        on origin, or the default branch's when it does not
@@ -11,10 +18,14 @@
 #   land  (trusted)   -> fresh runner, no checkout: land pins the manifest's
 #                        start_sha to the gate's read, pushes and comments
 #
-# Confirms: the pushed tip equals the manifest's head_sha; the push
-# authenticates as marvin — `meridian-marvin[bot]` on the app path,
-# `i-am-marvin` on the PAT (check the branch's commit pusher / the run log);
-# a second run against a branch someone pushed to in between refuses with
+# The land job writes with its own job token (`github-actions[bot]`), whose
+# write scopes are granted to that job alone; the stand-in agent job stays
+# read-only. The real land jobs pass the machine account's minted token
+# instead; the composite does not depend on which token it gets. No secret
+# is needed, since the Marvin credentials are leaving GitHub Actions
+# (decision: Ransom, 2026-12-01).
+#
+# Confirms: the pushed tip equals the manifest's head_sha; a second run against a branch someone pushed to in between refuses with
 # "moved during the run"; and `tamper: main` shows a manifest naming `main`
 # as branch is rejected by the validator before any network call — on every
 # repo, whether `main` is the default branch or (the inspect_ai fork) the
@@ -149,28 +160,19 @@ jobs:
     needs: [gate, agent]
     if: always()
     runs-on: ubuntu-latest
+    # The only job with write scopes: the push, the comment and the
+    # refusal report run as this job's token.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     # Fresh runner, NO checkout: the land composite is the only code that
     # runs, fetched from this repo @main by the runner.
     steps:
-      # The machine account's token, as the real land jobs mint it (Phase 2):
-      # the app's, scoped to this repo's contents / issues / pull requests.
-      - name: Mint the machine account's token
-        id: mint
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
-        with:
-          # `app-id` accepts the App ID or the Client ID; v2 has no client-id input.
-          app-id: ${{ secrets.MARVIN_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MARVIN_APP_PRIVATE_KEY }}
-          owner: meridianlabs-ai
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-
       - id: land
         uses: meridianlabs-ai/agents/.github/actions/land@main
         with:
-          token: ${{ steps.mint.outputs.token }}
+          token: ${{ github.token }}
           allowed-issue-repos: ${{ github.repository }}
           # From the (trusted) dispatch input, not the manifest — the same
           # expression emit-landing got above: the validator pins the
