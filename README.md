@@ -2,12 +2,12 @@
 
 Shared agent infrastructure for Meridian repos: composite actions that other
 repositories' workflows call, the Dependabot merge job, the hosted canaries
-that check the composites, local skills, and design docs.
+that check the composites, and design docs.
 
 The GitHub Actions agent workflows (`@claude`, `@review`, `@auto`), their
-caller stubs and the hourly Atlas sync were removed from this repository
-(decision: Ransom, 2026-12-01). Agent work now runs from maintainers'
-workstations. The design docs under `design/` still describe those
+caller stubs, the hourly Atlas sync and the local skills that depended on
+it were removed from this repository (decision: Ransom, 2026-12-01). Agent
+work now runs from maintainers' workstations. The design docs under `design/` still describe those
 workflows; read them as history.
 
 ## Layout
@@ -24,8 +24,6 @@ workflows; read them as history.
   composites and of the platform behaviour they rely on.
 - `examples/landing-smoke.yml` — a smoke test for the `emit-landing` and
   `land` composites, copied to a branch to run.
-- `skills/` — local maintainer skills (below).
-- `scripts/link-upstream-chips/` — the local issue↔PR chip sweep.
 - `design/` — design rationale and history.
 
 ## Composite actions still in use
@@ -44,22 +42,6 @@ They use `assert-no-persisted-credential`, `create-codex-user`,
 in turn use `assert-runner-only-path`, `post-pr-comment` and `set-stage`.
 A change merged here reaches those workflows on their next run. The
 composites will be removed once those workflows are replaced.
-
-## Local skills
-
-`skills/` holds the six shared skills. Both `.agents/skills` and `.claude/skills` link to it, so Codex and Claude Code discover the same files when working in this repo. Use `$skill-name` in Codex or `/skill-name` in Claude Code.
-
-The skills act with your `gh` login on text and branches outsiders control. [skills/THREAT_MODEL.md](skills/THREAT_MODEL.md) says what they trust and the rules they follow. `skills/lib/` holds the helpers the skills' scripts share; it is not a skill and needs no link. The scripts find it through their real path, so link whole skill directories as below rather than copying them.
-
-For use from other repos, link each desired skill into both user skill directories. For example, from this checkout:
-
-```sh
-mkdir -p ~/.agents/skills ~/.claude/skills
-ln -s "$PWD/skills/checkout" ~/.agents/skills/checkout
-ln -s "$PWD/skills/checkout" ~/.claude/skills/checkout
-```
-
-Run each `ln` command only when that destination name is absent. Preserve existing links and directories from other sources. Both links must point at the same stable checkout.
 
 ## Maintainers
 

@@ -9,14 +9,14 @@ implemented**; there is no shared block here yet.)
 ## What this repo is
 
 Shared agent infrastructure for Meridian: composite actions that other
-repositories' workflows call, the Dependabot merge job, hosted canaries,
-local skills and design docs. The reusable agent workflows (`claude.yml`,
+repositories' workflows call, the Dependabot merge job, hosted canaries
+and design docs. The reusable agent workflows (`claude.yml`,
 `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), this
-repo's own caller stubs, the example stubs, the rollout script and the
-hourly Atlas sync were removed (decision: Ransom, 2026-12-01): agent work
-runs from maintainers' workstations. The conventions below that describe
-the agent jobs now apply to the composites and to the workflows elsewhere
-that still call them.
+repo's own caller stubs, the example stubs, the rollout script, the hourly
+Atlas sync and the local skills that depended on it were removed
+(decision: Ransom, 2026-12-01): agent work runs from maintainers'
+workstations. The conventions below that describe the agent jobs now apply
+to the composites and to the workflows elsewhere that still call them.
 
 - `.github/workflows/dependabot-merge.yml` — the hourly Dependabot merge job
   (`.github/scripts/dependabot_merge.py`, policy in
@@ -51,8 +51,7 @@ that still call them.
   job; the manifest schema is in `.github/actions/emit-landing/README.md`.
 - `.github/scripts/validate_manifest.py` — the land job's manifest validator
   (stdlib only; fails closed). `tests/` holds its pytest suite, the
-  composites' tests and the skills' tests: `python3 -m pytest -n auto` from
-  the root.
+  composites' tests: `python3 -m pytest -n auto` from the root.
 - `examples/landing-smoke.yml` — a smoke test for `emit-landing` and `land`,
   copied to a branch to run.
 - `design/` — rationale and history; read [design/architecture.md](design/architecture.md)
@@ -255,10 +254,6 @@ is in [THREAT_MODEL.md](THREAT_MODEL.md).
   org admin in the Anthropic Console.
 - No `${{ inputs.* }}`, event text or step output inside a `run:` block; pass
   it through `env:` and expand it as a quoted variable.
-  The skills under `skills/` that a maintainer's local agent runs with their
-  `gh` login follow the same rule for text from a PR or its tree — entry
-  text, file names, branch names, titles: a quoted variable, the environment
-  or stdin, never a value pasted into a command template (finding 4628737).
 - Every author check goes through `TRUSTED_LOGINS` or a permission lookup
   that fails closed; never a substring of a comment or issue body.
 - Every write the agent asks the machine account for goes through the
@@ -279,8 +274,8 @@ covers): `uv sync --locked`, then `uv run python3 -m pytest -n auto` from
 the root (pytest and pytest-xdist come from uv.lock). `-n auto` runs one worker per core; the suite spends
 its time starting processes, so a serial run takes several times longer.
 Without pytest-xdist, or for a single file or test, leave `-n auto` out.
-Run it before pushing any change to a workflow, composite, example,
-skill or script. CI runs the same command
+Run it before pushing any change to a workflow, composite, example or
+script. CI runs the same command
 on every PR and every push to main (`.github/workflows/tests.yml`, check
 `tests / pytest`; no secrets, read-only token), so drift between the
 composites and the tests that lift their steps shows up on the PR.

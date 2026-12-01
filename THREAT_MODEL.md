@@ -5,7 +5,8 @@ this repository. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 **Status, 2026-12-01.** The reusable agent workflows (`claude.yml`,
 `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
-stubs and the Atlas sync were removed (decision: Ransom, 2026-12-01). What
+stubs, the Atlas sync and the local skills under `skills/` were removed
+(decision: Ransom, 2026-12-01). What
 follows still describes them; read it as the shape the remaining composites
 (`create-codex-user`, `claude-agent-launcher`, `reclaim-codex-workspace`,
 `import-codex-final`, `emit-landing`, `land` and the rest) implement for
@@ -482,12 +483,6 @@ text are checked by the tests under `tests/`.
   from its own label read, which leaves an External proxy issue's stage
   move as the one board write a forged review manifest can choose. A human
   reads every review.
-
-## Local skills
-
-The skills under `skills/` run in a maintainer's own session with their
-`gh` login, not in CI. Their trust model is
-[skills/THREAT_MODEL.md](skills/THREAT_MODEL.md).
 
 ## Adding or changing a workflow
 

@@ -49,8 +49,7 @@ updates:
         patterns:
           - "*"
 
-  # pytest and pytest-xdist in uv.lock (tests.yml, the dogfood stubs'
-  # provisioning).
+  # pytest and pytest-xdist in uv.lock (tests.yml).
   - package-ecosystem: "uv"
     directory: "/"
     schedule:

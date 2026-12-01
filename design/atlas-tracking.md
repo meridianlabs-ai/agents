@@ -2,9 +2,11 @@
 
 > **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
 > `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
-> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
-> 2026-12-01). Board stages no longer move automatically. This document is
-> history.
+> caller stubs, the hourly Atlas sync and the local skills under `skills/`
+> (`/import`, `/promote`, `/checkout`, `/post-upstream-review`,
+> `/merge-approved-prs`, `/resolve-board` and its chip sweep) were removed
+> (decision: Ransom, 2026-12-01). Board stages no longer move
+> automatically. This document is history.
 
 This document designs how agent-driven work becomes **visible** — on a board, an
 issue list, and a dashboard — by maintaining each issue's pipeline stage on the
@@ -483,7 +485,7 @@ comment and clear the stage by hand.
 The inverse of promotion's entry point: an issue reported **upstream** that we
 want `@auto` to work. The agents have no upstream write access and the
 workflows live on the fork, so the work must anchor on a fork issue. The
-`/import` skill ([skills/import/SKILL.md](../skills/import/SKILL.md)) creates
+`/import` skill (`skills/import/SKILL.md`, removed 2026-12-01 and in git history) creates
 that mirror:
 
 - Title copied; body = machine-readable first line `Upstream issue: <url>`
@@ -792,9 +794,8 @@ Stable IDs to bake in as constants (queried at setup, not per-run):
 4. Fork: the local promote skill (updates `Sign-off`), then the upstream `→ Done`
    sync as a backstop. **Both built**: the sync is the hourly `atlas-sync.yml`
    in THIS repo (migrated from the fork 2026-08-26); the promote skill is
-   [skills/promote/SKILL.md](../skills/promote/SKILL.md) (canonical here,
-   available in either reader through the links described in
-   [Local skills](../README.md#local-skills)). The skill is idempotent — running it on an already-promoted issue
+   `skills/promote/SKILL.md`, removed 2026-12-01 and in git history (canonical here,
+   available in either reader through the links the README described)). The skill is idempotent — running it on an already-promoted issue
    verifies/heals the four bookkeeping items instead of duplicating.
 
 ## Deferred
