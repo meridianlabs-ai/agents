@@ -1,5 +1,11 @@
 # Shared agent instructions across Meridian repos — design (proposed)
 
+> **Note, 2026-12-01:** the CI agent workflows this sketch relies on
+> (`claude-code-action` runs, `@claude` / `@review`, `enable-claude.sh`)
+> were removed (decision: Ransom, 2026-12-01). Agent work runs from
+> maintainers' workstations, so the CI rollout parts below describe
+> workflows that no longer exist.
+
 **Status: proposed, not yet implemented.** This documents the plan for sharing
 `CLAUDE.md` / `AGENTS.md` instructions across Meridian repos. Nothing here is
 built yet; it's the agreed design to implement when we're ready.

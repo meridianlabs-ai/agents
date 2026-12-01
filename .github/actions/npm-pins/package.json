@@ -1,8 +1,0 @@
-{
-  "name": "agents-npm-pins",
-  "private": true,
-  "description": "Exact versions of the npm packages the agent jobs install. action.yml reads them; Dependabot moves them.",
-  "dependencies": {
-    "@openai/codex": "0.167.1"
-  }
-}

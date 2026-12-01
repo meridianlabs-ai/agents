@@ -1,27 +1,13 @@
 # The repo's unit tests (tests/README.md): the full suite, `python3 -m
-# pytest -n auto`, on every PR and on every push to main. No path filter —
-# the suite lifts `run:` bodies out of the composites, the canaries and
-# the examples, so almost any change can break it.
-#
-# A serial run took 118 s on the hosted image on PR #160's run (2026-09-23)
-# and 284 s on main at 2761962 (2026-10-02); `-n auto` (pytest-xdist, one
-# worker per core) took 103 s on PR #204's first run. It once took ~9.5
-# minutes, ~450 s of it in test_codex_path.py, while that module's PATH
-# checks listed the image's real /bin, thousands of symlinks; they now
-# check a small fixture tree.
+# pytest -n auto`, on every PR and on every push to main. No path filter:
+# the suite reads the workflows as text, so almost any change can break it.
 # The timeout is well above the run time and still stops a hung test early.
 #
 # No secrets, no agent: a read-only job token, no `secrets.` reference, never
 # `pull_request_target` (a fork PR runs its own tree with the fork's
 # read-only token), and the checkout persists no credential (AGENTS.md → No
 # git credential is ever written to the workspace). It posts nothing and
-# pushes nothing, so it starts no agent workflow itself.
-#
-# What this does NOT cover: the workflows are exercised here only as text
-# and as lifted step scripts against stubs. A live run is still validated by
-# the hosted canaries and smoke runs (codex-path-smoke.yml,
-# root-boundary-smoke.yml, engine-isolation-canary.yml,
-# cache-mode-canary.yml) — AGENTS.md → Testing a change.
+# pushes nothing.
 name: tests
 
 on:
