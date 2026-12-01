@@ -16,7 +16,7 @@ description: >-
 
   The body is posted verbatim, so the caller owns its trigger discipline: a
   bare `@review` is the hand-back (the ONLY body that should carry it), and a
-  hand-off body must stay trigger- and marker-free (design/auto-agent.md).
+  hand-off body must stay trigger- and marker-free.
 
 inputs:
   token:

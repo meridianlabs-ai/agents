@@ -888,26 +888,12 @@ def test_pr_label_policy_does_not_reach_issue_labels_and_vice_versa(tmp_path):
     assert run(tmp_path, m, allowed_labels=["auto"]) == []
 
 
-# --- the reviewer's and the loops' land jobs (issue #138): none of them may
-# have the machine account label a PR. The loops pass `allowed-pr-labels: []`
-# (a round keeps its hand-back, so refuse-pr would not do); the reviewer passes
-# `refuse-pr` on top of refuse-bundle. -------------------------------------------
-
-
-# workflow → the policy line its land step must carry.
-PR_LABEL_POLICY = {
-    "claude-review.yml": 'refuse-pr: "true"',
-    "claude-auto.yml": 'allowed-pr-labels: "[]"',
-    "claude-auto-review.yml": 'allowed-pr-labels: "[]"',
-}
-
-
-@pytest.mark.parametrize("name,line", sorted(PR_LABEL_POLICY.items()))
-def test_reviewer_and_loop_land_jobs_carry_their_pr_label_policy(name, line):
-    text = (ROOT / ".github" / "workflows" / name).read_text()
-    land = step_block(text, "land")
-    assert "uses: meridianlabs-ai/agents/.github/actions/land@main" in land
-    assert f"          {line}\n" in land
+# --- the reviewer's and the loops' land inputs (issue #138): none of them
+# may have the machine account label a PR. The loops passed
+# `allowed-pr-labels: []` (a round keeps its hand-back, so refuse-pr would not
+# do); the reviewer passed `refuse-pr` on top of refuse-bundle. Those
+# workflows were removed (decision: Ransom, 2026-12-01); the validator's
+# handling of the same inputs stays tested. -------------------------------------
 
 
 def loop_run(d: Path, m: dict):
@@ -1328,26 +1314,6 @@ def test_max_review_comments_refuses_the_uncapped_inline_manifest(tmp_path):
     assert reviewer_run(tmp_path, review_manifest(tmp_path, review_comments=[rc] * 50)) == []
     assert reviewer_run(tmp_path, review_manifest(tmp_path, review_comments=[rc] * 500)) == [
         "manifest: review_comments lists 500 entries; this land job allows at most 50 (--max-review-comments)"]
-
-
-# workflow → the strict values its land step passes.
-STRICT_LAND_INPUTS = {
-    "claude.yml": ['comment-numbers: event', 'max-comments: "5"', 'allowed-issue-repos: ""',
-                   'allow-no-change-handback: "false"',
-                   "allow-handback: ${{ (needs.gate.outputs.auto == 'true' || inputs.request_review_after_open == 'true') && 'true' || 'false' }}"],
-    "claude-review.yml": ['comment-numbers: event', 'max-comments: "5"', 'max-review-comments: "50"', 'allowed-issue-repos: ""'],
-    "claude-auto.yml": ['comment-numbers: event', 'max-comments: "5"', 'allowed-issue-repos: ""'],
-    "claude-auto-review.yml": ['comment-numbers: event', 'max-comments: "5"', 'allowed-issue-repos: ""'],
-}
-
-
-@pytest.mark.parametrize("name", sorted(STRICT_LAND_INPUTS))
-def test_the_reusable_land_jobs_pass_the_strict_values(name):
-    text = (ROOT / ".github" / "workflows" / name).read_text()
-    land = step_block(text, "land")
-    assert "uses: meridianlabs-ai/agents/.github/actions/land@main" in land
-    for line in STRICT_LAND_INPUTS[name]:
-        assert f"          {line}\n" in land, (name, line)
 
 
 def test_the_composite_defaults_stay_backward_compatible():

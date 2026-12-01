@@ -16,17 +16,16 @@ executables that log `HIJACKED` when run, first on the job PATH:
   create, are refused with the entry named; the sticky-directory exception
   holds; a clean PATH passes; and the check's own probes never resolve
   through the PATH under test.
-- `reclaim-codex-workspace`, `codex-usage`, `unresolved-merge-guard`,
-  `qualify-commit-refs` and `emit-landing`'s `write` step complete their
-  real work with the planted directory first on PATH and touch none of it.
+- `reclaim-codex-workspace` and `emit-landing`'s `write` step complete
+  their real work with the planted directory first on PATH and touch none
+  of it.
 - `provision-fallback` with `add-to-path: false` writes nothing to
   GITHUB_PATH (and both lines with the default).
-- The wiring: the four workflows pass `add-to-path` from the gate's engine,
-  the four compose steps discover the tools from `.venv/bin` first, the
-  three commit steps pin PATH, and `create-codex-user` creates the user,
-  runs the check, then grants — in that order. Each codex job runs
-  codex-action's own setup-node before `Create codex user`, and the hosted
-  canary runs the real codex-action between the user and the reclaim.
+- The wiring: `create-codex-user` creates the user, runs the check, then
+  grants — in that order, and the hosted canary runs the real codex-action
+  between the user and the reclaim. The checks on the four reusable agent
+  workflows' wiring were removed with those workflows (decision: Ransom,
+  2026-12-01).
 
 `sudo` is a stub in the tests' "system" directory (no codex user and no
 root here): it runs the command as the current user; a `-u <user> test -w`
@@ -65,20 +64,14 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_land_helpers import emit_landing_script, git, lift_run  # noqa: E402
+from test_land_helpers import emit_landing_script, git  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTIONS = ROOT / ".github" / "actions"
 ASSERT = ACTIONS / "assert-runner-only-path" / "action.yml"
 CREATE = ACTIONS / "create-codex-user" / "action.yml"
 RECLAIM = ACTIONS / "reclaim-codex-workspace" / "action.yml"
-USAGE = ACTIONS / "codex-usage" / "action.yml"
-GUARD = ACTIONS / "unresolved-merge-guard" / "action.yml"
-QUALIFY = ACTIONS / "qualify-commit-refs" / "action.yml"
-OUTBOUND = ROOT / "skills" / "lib" / "outbound.py"
 PROVISION = ACTIONS / "provision-fallback" / "action.yml"
-WORKFLOWS = {name: ROOT / ".github" / "workflows" / name
-             for name in ("claude.yml", "claude-review.yml", "claude-auto.yml", "claude-auto-review.yml")}
 ASSERT_USES = "uses: meridianlabs-ai/agents/.github/actions/assert-runner-only-path@main"
 SYSTEM_DIRS = "/usr/sbin:/usr/bin:/sbin:/bin"
 ME = subprocess.run(["id", "-un"], check=True, text=True, capture_output=True).stdout.strip()
@@ -1076,59 +1069,6 @@ def test_reclaim_refuses_an_unknown_user_before_any_command(world, user):
     assert "TAMPERED" in (w["ws"] / ".git" / "config").read_text()
 
 
-# --- codex-usage --------------------------------------------------------------
-
-ROLLOUT = (
-    '{"timestamp":"t","type":"turn_context","payload":{"model":"gpt-5.1-codex","effort":"high"}}\n'
-    '{"timestamp":"t","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":'
-    '{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50,"total_tokens":1200}}}}\n'
-)
-
-
-def test_codex_usage_reads_the_rollout_with_the_planted_venv_on_the_job_path(world):
-    w = world
-    home = w["tmp"] / "codex-home"
-    sessions = home / "sessions" / "2026" / "09" / "22"
-    sessions.mkdir(parents=True)
-    (sessions / "rollout-1.jsonl").write_text(ROLLOUT)
-    summary = w["tmp"] / "summary.md"
-    output = w["tmp"] / "output.txt"
-    summary.write_text("")
-    output.write_text("")
-    r = run(composite_runs(USAGE)[0], w, CODEX_HOME_DIR=home, REQ_MODEL="", REQ_EFFORT="",
-            GITHUB_STEP_SUMMARY=summary, GITHUB_OUTPUT=output)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "input=1000\ncached=400\noutput=200\nreasoning=50\ntotal=1200\nblended=800\nthreads=1\n" in output.read_text()
-    assert "| 1000 | 400 | 200 | 50 | 1200 | 800 |" in summary.read_text()
-    assert "sudo test -d" not in hijacked(w) and hijacked(w) == "", hijacked(w)
-    calls = w["sudo_log"].read_text()
-    assert f"test -d {home}/sessions" in calls and "cat " in calls
-    script = composite_runs(USAGE)[0]
-    assert script.index('export PATH="$SYSTEM_PATH"') < script.index("sudo test -d")
-
-
-# --- unresolved-merge-guard ----------------------------------------------------
-
-
-def test_guard_runs_git_from_the_system_path_not_the_planted_venv(world):
-    w = world
-    repo(w)
-    gitdir = w["ws"] / ".git"
-    env = {"CONFLICTS": "", "GIT_DIR": gitdir, "GIT_COMMON_DIR": gitdir, "GIT_WORK_TREE": w["ws"],
-           "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.fsmonitor", "GIT_CONFIG_VALUE_0": "false"}
-    r = run(composite_runs(GUARD)[0], w, **env)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "no unresolved merge state." in r.stdout
-    assert hijacked(w) == "", hijacked(w)
-    # And it still guards: a conflict marker in a reported file is refused.
-    (w["ws"] / "README").write_text("<<<<<<< HEAD\nx\n>>>>>>> theirs\n")
-    r = run(composite_runs(GUARD)[0], w, **{**env, "CONFLICTS": "README"})
-    assert r.returncode == 1 and "conflict markers remain in README" in r.stdout
-    assert hijacked(w) == ""
-    script = composite_runs(GUARD)[0]
-    assert script.index('export PATH="$SYSTEM_PATH"') < script.index("git ")
-
-
 # --- emit-landing -----------------------------------------------------------------
 
 
@@ -1146,136 +1086,6 @@ def test_emit_landing_bundles_with_git_from_the_system_path(world):
     assert r.returncode == 0, r.stdout + r.stderr
     assert f"head_sha={head}" in output.read_text() and "has_bundle=true" in output.read_text()
     assert (landing / "commits.bundle").is_file() and (landing / "manifest.json").is_file()
-    assert hijacked(w) == "", hijacked(w)
-
-
-# --- qualify-commit-refs ------------------------------------------------------------
-
-
-def qualify(w, start, **more):
-    """The composite's step, with the env its action.yml gives it."""
-    gitdir = w["ws"] / ".git"
-    env = {"START_SHA": start, "REPO": "o/r", "OUTBOUND": OUTBOUND, "GIT_DIR": gitdir, "GIT_COMMON_DIR": gitdir,
-           "GIT_WORK_TREE": w["ws"], "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath",
-           "GIT_CONFIG_VALUE_0": w["temp"] / "no-hooks", "GIT_CONFIG_KEY_1": "core.fsmonitor",
-           "GIT_CONFIG_VALUE_1": "false", "GITHUB_OUTPUT": w["tmp"] / "qualify-out.txt", **more}
-    (w["tmp"] / "qualify-out.txt").write_text("")
-    return run(composite_runs(QUALIFY)[0], w, **env)
-
-
-def qualified_ok(w) -> bool:
-    return "ok=true" in (w["tmp"] / "qualify-out.txt").read_text().splitlines()
-
-
-def test_qualify_rewrites_with_git_and_python_from_the_system_path(world):
-    w = world
-    start = repo(w)
-    (w["ws"] / "README").write_text("changed\n")
-    git("commit", "-q", "-am", "Fix it\n\nFixes #12", cwd=w["ws"])
-    r = qualify(w, start)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "qualify-commit-refs: qualified the issue references in:\n" in r.stdout and qualified_ok(w)
-    assert git("log", "-1", "--format=%B", cwd=w["ws"]).stdout.strip() == "Fix it\n\nFixes o/r#12"
-    assert hijacked(w) == "", hijacked(w)
-    r = qualify(w, start)
-    assert r.returncode == 0 and "no bare issue references" in r.stdout and qualified_ok(w)
-    script = composite_runs(QUALIFY)[0]
-    assert script.index('export PATH="$SYSTEM_PATH"') < script.index("python3 ")
-
-
-def test_qualify_logs_no_agent_text(world):
-    # The runner reads `::cmd::` at the start of a line and the legacy
-    # `##[cmd]` anywhere in one: an agent-written subject in the log could
-    # load a problem matcher or set a variable. Only SHAs are logged.
-    w = world
-    start = repo(w)
-    git("commit", "-q", "--allow-empty", "-m", "##[add-matcher]/missing #12", cwd=w["ws"])
-    git("commit", "-q", "--allow-empty", "-m", "::error::planted #13", cwd=w["ws"])
-    r = qualify(w, start)
-    assert r.returncode == 0 and qualified_ok(w), r.stdout + r.stderr
-    assert "##[" not in r.stdout and "::error::planted" not in r.stdout and "missing" not in r.stdout
-    assert git("log", "-1", "--format=%s", cwd=w["ws"]).stdout.strip() == "::error::planted o/r#13"
-
-
-def test_qualify_failure_withholds_the_commits_and_stops_commands_around_git_output(world):
-    # A valid start, but HEAD cannot move (a stale ref lock): the step still
-    # exits 0, reports no `ok`, prints git's message with commands stopped
-    # under a fresh token, and emit-landing — given `withhold`, as every
-    # writing job passes it without `ok` — packages no bundle at all.
-    import json
-
-    w = world
-    start = repo(w)
-    git("commit", "-q", "--allow-empty", "-m", "Fixes #12", cwd=w["ws"])
-    head = git("rev-parse", "HEAD", cwd=w["ws"]).stdout.strip()
-    (w["ws"] / ".git" / "refs" / "heads" / "main.lock").write_text("")
-    r = qualify(w, start)
-    assert r.returncode == 0 and not qualified_ok(w), r.stdout + r.stderr
-    assert "::error::qualify-commit-refs: could not qualify" in r.stdout
-    lines = r.stdout.splitlines()
-    stop = next(i for i, line in enumerate(lines) if line.startswith("::stop-commands::"))
-    token = lines[stop][len("::stop-commands::"):]
-    assert re.fullmatch(r"[0-9a-f]{32}", token)
-    resume = lines.index(f"::{token}::")
-    assert any("update-ref failed" in line for line in lines[stop + 1:resume])
-    assert git("rev-parse", "HEAD", cwd=w["ws"]).stdout.strip() == head
-    landing = w["tmp"] / "landing"
-    output = w["tmp"] / "out.txt"
-    output.write_text("")
-    r = run(emit_landing_script(), w, START_SHA=start, BRANCH="claude/issue-1-codex", PR_NUMBER="", ISSUE_NUMBER="1",
-            EXTRA="", DIR=landing, READ_ONLY="false", REPO="o/r", RUN_ID="7", GITHUB_OUTPUT=output,
-            WITHHOLD="its commit messages could not be qualified.")
-    assert r.returncode == 0, r.stdout + r.stderr
-    m = json.loads((landing / "manifest.json").read_text())
-    assert m["has_bundle"] is False and m["head_sha"] == start and not (landing / "commits.bundle").exists()
-    assert "could not be qualified" in m["error"]["message"] and m["error"]["fail_run"] is True
-    # Not a SHA (a failed base step): nothing runs and there is no `ok`.
-    r = qualify(w, "")
-    assert r.returncode == 0 and "is not a full SHA; nothing rewritten" in r.stdout and not qualified_ok(w)
-    assert hijacked(w) == ""
-
-
-# The three codex commit steps: each one's fallback subject (no final message)
-# names its issue or PR qualified, and an agent's own bare reference is
-# qualified by the composite run after it.
-COMMIT_STEPS = [("claude.yml", "agent-codex", "Commit codex work", "NUM", "codex: automated change for o/r#7"),
-                ("claude-auto.yml", "fix-codex", "Commit codex fix", "PR", "codex: fix failing CI on PR o/r#7"),
-                ("claude-auto-review.yml", "fix-codex", "Commit codex fix", "PR",
-                 "codex: address review feedback on PR o/r#7")]
-
-
-@pytest.mark.parametrize("name,job,step,var,subject", COMMIT_STEPS)
-def test_codex_commit_steps_write_qualified_subjects(world, name, job, step, var, subject):
-    w = world
-    start = repo(w)
-    script = lift_run(job_text(WORKFLOWS[name], job), f"      - name: {step}")
-    gitdir = w["ws"] / ".git"
-    output = w["tmp"] / "out.txt"
-    output.write_text("")
-    # Every env key the three steps read; OUT and FINAL both name the final
-    # message (claude-auto-review.yml takes its subject from FINAL).
-    missing = w["tmp"] / "missing-final.md"
-    env = {var: "7", "START_SHA": start, "OUT": missing, "FINAL": missing, "MERGE_SHA": "", "DIR": w["tmp"] / "landing",
-           "ATTEMPT": "1", "ROUND": "1", "MENTION": "", "IDS": "",
-           "GIT_DIR": gitdir, "GIT_COMMON_DIR": gitdir, "GIT_WORK_TREE": w["ws"], "GIT_CONFIG_COUNT": "2",
-           "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": w["temp"] / "no-hooks",
-           "GIT_CONFIG_KEY_1": "core.fsmonitor", "GIT_CONFIG_VALUE_1": "false",
-           "GITHUB_REPOSITORY": "o/r", "GITHUB_OUTPUT": output}
-    (w["ws"] / "README").write_text("changed\n")
-    r = run(script, w, **env)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert git("log", "-1", "--format=%s", cwd=w["ws"]).stdout.strip() == subject
-    # The subject from codex's final message, with a bare reference in it.
-    final = w["tmp"] / "final.md"
-    final.write_text("fix: handle #12\n\nbody\n")
-    (w["ws"] / "README").write_text("again\n")
-    r = run(script, w, **{**env, "OUT": final, "FINAL": final})
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert git("log", "-1", "--format=%s", cwd=w["ws"]).stdout.strip() == "fix: handle #12"
-    r = qualify(w, start)
-    assert r.returncode == 0, r.stdout + r.stderr
-    log = git("log", "--format=%s", f"{start}..HEAD", cwd=w["ws"]).stdout.splitlines()
-    assert log == ["fix: handle o/r#12", subject]
     assert hijacked(w) == "", hijacked(w)
 
 
@@ -1329,133 +1139,27 @@ def test_provision_fallback_default_puts_both_directories_on_the_job_path(world)
     assert 'default: "true"' in PROVISION.read_text()
 
 
-# --- the workflows' wiring ----------------------------------------------------------
-
-
-def step_text(workflow: Path, name: str) -> str:
-    """A job step's text, from its `- name:` line to the next step's."""
-    text = workflow.read_text()
-    start = text.index(f"      - name: {name}\n")
-    end = text.find("\n      - name: ", start + 1)
-    return text[start:end if end != -1 else None]
-
-
-CLAUDE_JOB = {"claude.yml": "agent", "claude-review.yml": "review", "claude-auto.yml": "fix", "claude-auto-review.yml": "fix"}
-CODEX_JOB = {"claude.yml": "agent-codex", "claude-review.yml": "review-codex", "claude-auto.yml": "fix-codex",
-             "claude-auto-review.yml": "fix-codex"}
-
-
-def job_text(path: Path, job: str) -> str:
-    text = path.read_text()
-    start = text.index(f"\n  {job}:\n")
-    nxt = re.compile(r"\n  [a-z_-]+:\n").search(text, start + 1)
-    return text[start:nxt.start() if nxt else len(text)]
-
-
-@pytest.mark.parametrize("name", sorted(WORKFLOWS))
-def test_no_agent_job_puts_the_venv_on_the_job_path(name):
-    # Both engines provision as their agent user since plan step 5 of
-    # design/executed-paths-residual.md (the Claude jobs as `claude-agent`,
-    # the codex jobs as `codex`, findings 4628446 and 4629153), under the
-    # recipe's `env -i`, which cannot reach GITHUB_PATH, so nothing under
-    # the workspace goes on the job PATH in either job (finding 4628448).
-    # The Claude agent gets the provisioned `bin` directories as its PATH
-    # prefix through the launcher instead; codex through its config.toml.
-    claude = job_text(WORKFLOWS[name], CLAUDE_JOB[name])
-    assert "add-to-path" not in claude
-    assert "uses: meridianlabs-ai/agents/.github/actions/provision-fallback@main\n        with:\n          user: claude-agent\n" in claude
-    assert "          path-prefix: ${{ steps.setup.outputs.bin }}\n" in claude
-    codex = job_text(WORKFLOWS[name], CODEX_JOB[name])
-    assert "add-to-path" not in codex
-    assert "uses: meridianlabs-ai/agents/.github/actions/provision-fallback@main\n        with:\n          user: codex\n" in codex
-
-
-@pytest.mark.parametrize("name", sorted(WORKFLOWS))
-def test_codex_tool_discovery_never_consults_a_path(name):
-    # The codex job looks the tools up only in the directories the
-    # provisioning composite reports (the venv's bin, node_modules/.bin,
-    # ~codex/.local/bin), never through `command -v`: no job PATH entry
-    # under the workspace exists to find them by.
-    text = WORKFLOWS[name].read_text()
-    assert text.count("for t in pytest ruff mypy pyright python3 node pnpm npm; do") == 1
-    codex = job_text(WORKFLOWS[name], CODEX_JOB[name])
-    loop = codex[codex.index('IFS=: read -r -a dirs <<<"$BIN"'):]
-    loop = loop[:loop.index("\n            done\n") if "\n            done\n" in loop else len(loop)]
-    assert '[ -x "$d/$t" ]' in loop and "command -v" not in loop
-    assert "command -v" not in "\n".join(l for l in text.splitlines() if "for t in" in l or "path=" in l)
-
-
-@pytest.mark.parametrize("name,step", [("claude.yml", "Commit codex work"),
-                                       ("claude-auto.yml", "Commit codex fix"),
-                                       ("claude-auto-review.yml", "Commit codex fix")])
-def test_commit_steps_pin_path_before_their_first_command(name, step):
-    text = step_text(WORKFLOWS[name], step)
-    body = text[text.index("run: |"):]
-    pin = f"export PATH={SYSTEM_DIRS}\n"
-    assert pin in body
-    assert body.index(pin) < body.index("git ")
+# --- the post-codex composites ----------------------------------------------------
 
 
 def test_post_codex_composites_take_a_system_path_and_pin_it():
-    for action in (RECLAIM, USAGE, GUARD, QUALIFY, ACTIONS / "emit-landing" / "action.yml"):
+    for action in (RECLAIM, ACTIONS / "emit-landing" / "action.yml"):
         text = action.read_text()
         assert f"default: {SYSTEM_DIRS}" in text, action
         assert "SYSTEM_PATH: ${{ inputs.system-path }}" in text, action
         assert 'export PATH="$SYSTEM_PATH"' in text, action
 
 
-@pytest.mark.parametrize("name", sorted(WORKFLOWS))
-def test_surface_names_the_path_refusal_as_a_user_setup_cause(name):
-    assert "a job PATH entry inside the workspace or writable by the codex user" in WORKFLOWS[name].read_text()
-
-
 # --- the Node openai/codex-action puts on the job PATH -------------------------------
 
 # openai/codex-action@v1's own "Ensure Node.js available" step (at 86365089,
-# 2026-08-20): the codex jobs run the same one first, so its toolcache
-# directory is on the job PATH when `Create codex user` protects it.
+# 2026-08-20): the canary's codex-action-path job runs the same one first,
+# so its toolcache directory is on the job PATH when `Create codex user`
+# protects it.
 NODE_STEP = ("uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0\n"
              "        with:\n"
              '          node-version: "24"\n'
              "          package-manager-cache: false\n")
-
-
-def job_steps(block: str) -> list:
-    body = block[block.index("    steps:\n") + len("    steps:\n"):]
-    starts = [m.start() for m in re.finditer(r"^      - ", body, re.M)]
-    return [body[s:(starts[i + 1] if i + 1 < len(starts) else len(body))] for i, s in enumerate(starts)]
-
-
-@pytest.mark.parametrize("name", sorted(WORKFLOWS))
-def test_the_codex_job_puts_node_on_the_job_path_before_the_codex_user(name):
-    codex = job_steps(job_text(WORKFLOWS[name], CODEX_JOB[name]))
-    node = [i for i, s in enumerate(codex) if "actions/setup-node@" in s]
-    assert len(node) == 1, "exactly one setup-node step"
-    user = next(i for i, s in enumerate(codex) if "\n        id: codexuser\n" in s)
-    assert node[0] < user, "the Node step runs before Create codex user"
-    # Nothing between them is a third-party action (the only kind that could
-    # add to the job PATH after the Node step and before the check).
-    for s in codex[node[0] + 1:user]:
-        uses = [l.strip() for l in s.splitlines() if l.strip().startswith("uses: ")]
-        assert all(u.startswith("uses: meridianlabs-ai/agents/.github/actions/") for u in uses), s[:80]
-    step = codex[node[0]]
-    assert step.startswith("      - name: Set up Node for codex-action\n")
-    assert NODE_STEP in step
-    # Same condition as the step after it: it runs whenever the user is created.
-    cond = lambda s: [l for l in s.splitlines() if l.startswith("        if: ")]
-    assert cond(step) == cond(codex[user])
-    # The Claude job never runs it: codex-action is the only reason for it.
-    assert "actions/setup-node@" not in job_text(WORKFLOWS[name], CLAUDE_JOB[name])
-
-
-@pytest.mark.parametrize("name", ["claude.yml", "claude-auto.yml", "claude-auto-review.yml"])
-def test_surface_names_the_path_check_among_the_codex_reclaim_causes(name):
-    text = WORKFLOWS[name].read_text()
-    line = next(l for l in text.splitlines() if 'err="codex finished but the workspace could not be reclaimed' in l)
-    assert "a job PATH entry writable by or owned by the codex user" in line
-    assert "the reclaim refuses it and does not repair it" in line
-    # The codex user setup message no longer says nothing adds to the PATH.
-    assert "nothing in this job adds to the job PATH before it" not in job_text(WORKFLOWS[name], CODEX_JOB[name])
 
 
 def test_the_canary_runs_the_real_codex_action_between_the_user_and_the_reclaim():

@@ -1,5 +1,13 @@
 # The untrusted agent job
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). The composites this design built remain for the workflows in
+> other repositories that call them. Its descriptions of the removed
+> workflows, the OpenAI forwarder and the Claude App's suspension between
+> scans (no longer kept, decision: Ransom, 2026-12-01) are history.
+
 Status: proposed, 2026-09-29. Issue: none (task from Ransom, 2026-09-29).
 Ransom decided the two open questions on 2026-09-29: the codex jobs use
 OpenAI API Platform workload identity federation, and loop refunds are

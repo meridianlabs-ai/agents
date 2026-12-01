@@ -263,9 +263,11 @@ checkout**):
           branch-prefix: ${{ !github.event.issue.pull_request && github.event.issue.number && format('claude/issue-{0}-', github.event.issue.number) || '' }}
 ```
 
-(The token expression is spelled out in `examples/landing-smoke.yml`; it is
-kept out of this directory so `grep -rn 'secrets\.' .github/actions/emit-landing`
-stays empty — issue #79's third verification.)
+(The land job's token is the caller's choice: the real land jobs mint the
+machine account's token, `examples/landing-smoke.yml` passes its land job's
+own job token. It is kept out of this directory so
+`grep -rn 'secrets\.' .github/actions/emit-landing` stays empty — issue
+#79's third verification.)
 
 `examples/landing-smoke.yml` is a complete three-job workflow that exercises
 the pair on a throwaway branch.

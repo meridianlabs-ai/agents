@@ -1,16 +1,17 @@
 """The `npm-pins` composite and the npm installs it versions.
 
 The codex jobs ran openai/codex-action with no `codex-version`, so each run
-installed the newest @openai/codex and @openai/codex-responses-api-proxy,
-and the reviewer's sandbox step installed the newest
-@anthropic-ai/sandbox-runtime as root. Both now take an exact version from
+installed the newest @openai/codex and @openai/codex-responses-api-proxy.
+They now take an exact version from
 `.github/actions/npm-pins/package.json`, which Dependabot moves with a 7-day
 cooldown. The composite's step is lifted from its action.yml and run against
 the real manifest and against ranges, tags and missing entries (each
-refused). Structural checks: every codex-action step passes the pinned
-version from a pins step that runs whenever the action can; no workflow or
-composite runs `npm install` without a version; Dependabot watches the
-manifest with the cooldown.
+refused). Structural checks: the canary's codex-action step passes the
+pinned version; no workflow or composite runs `npm install` without a
+version; Dependabot watches the manifest with the cooldown. The checks on
+the removed agent workflows' codex-action and sandbox steps went with them,
+and so did the reviewer's @anthropic-ai/sandbox-runtime pin (decision:
+Ransom, 2026-12-01).
 """
 
 import json
@@ -18,7 +19,6 @@ import os
 import re
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 import pytest
@@ -30,13 +30,12 @@ MANIFEST = PINS / "package.json"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_app_token_minting import AGENT_JOBS, REUSABLE, jobs, steps  # noqa: E402
+from test_app_token_minting import jobs  # noqa: E402
 from test_land_helpers import lift_run  # noqa: E402
 
 STEP = lift_run((PINS / "action.yml").read_text(), "    - id: read")
 EXACT = re.compile(r"^\d+\.\d+\.\d+$")
-PACKAGES = {"codex": "@openai/codex", "sandbox-runtime": "@anthropic-ai/sandbox-runtime"}
-PINS_USES = "        uses: meridianlabs-ai/agents/.github/actions/npm-pins@main\n"
+PACKAGES = {"codex": "@openai/codex"}
 CODEX_ACTION = re.compile(r"        uses: openai/codex-action@[0-9a-f]{40} # v\S+\n        with:\n")
 
 
@@ -49,12 +48,6 @@ def read_pins(tmp_path, manifest):
     env = {**os.environ, "GITHUB_ACTION_PATH": str(pins), "GITHUB_OUTPUT": str(out)}
     r = subprocess.run(["bash", "-c", STEP], text=True, capture_output=True, env=env, timeout=30, check=False)
     return r, out.read_text()
-
-
-def condition(step: str):
-    """The step's `if:` as YAML reads it (None when it has none)."""
-    (parsed,) = yaml.safe_load(textwrap.dedent(step))
-    return parsed.get("if")
 
 
 def test_the_composite_outputs_what_its_step_writes():
@@ -99,36 +92,6 @@ def test_the_step_refuses_a_missing_package(tmp_path, key):
     assert f"{key}=" not in out
 
 
-@pytest.mark.parametrize("name", REUSABLE)
-def test_every_codex_action_step_installs_the_pinned_codex(name):
-    codex_job = jobs((WORKFLOWS / name).read_text())[AGENT_JOBS[name][1]]
-    m = CODEX_ACTION.search(codex_job)
-    assert m and len(CODEX_ACTION.findall(codex_job)) == 1
-    assert codex_job[m.end():].startswith("          codex-version: ${{ steps.npmpins.outputs.codex }}\n")
-    job_steps = steps(codex_job)
-    pins = [i for i, s in enumerate(job_steps) if "\n        id: npmpins\n" in s]
-    node = [i for i, s in enumerate(job_steps) if s.startswith("      - name: Set up Node for codex-action\n")]
-    assert len(pins) == 1 and len(node) == 1
-    assert PINS_USES in job_steps[pins[0]]
-    # Right before the Node step, under its condition: it runs whenever the
-    # codex user is created and so whenever codex-action can.
-    assert pins[0] == node[0] - 1
-    assert condition(job_steps[pins[0]]) == condition(job_steps[node[0]])
-
-
-def test_the_review_sandbox_installs_the_pinned_runtime_without_scripts():
-    review = jobs((WORKFLOWS / "claude-review.yml").read_text())["review"]
-    job_steps = steps(review)
-    pins = next(i for i, s in enumerate(job_steps) if "\n        id: sandboxpins\n" in s)
-    install = next(i for i, s in enumerate(job_steps) if "\n        id: sandbox\n" in s)
-    assert install == pins + 1
-    assert PINS_USES in job_steps[pins]
-    assert condition(job_steps[pins]) == condition(job_steps[install])
-    assert "          SRT_VERSION: ${{ steps.sandboxpins.outputs.sandbox-runtime }}\n" in job_steps[install]
-    assert ('          sudo npm install -g --ignore-scripts "@anthropic-ai/sandbox-runtime@${SRT_VERSION:?}"\n'
-            in job_steps[install])
-
-
 def test_the_canary_runs_codex_action_and_the_by_name_checks_on_the_pinned_codex():
     text = (WORKFLOWS / "engine-isolation-canary.yml").read_text()
     for job in ("caller-recipes", "codex-action-path"):
@@ -153,7 +116,7 @@ def test_every_npm_install_command_line_names_a_pinned_version():
             # One package, its version a variable set from the pins that
             # fails the step when empty (an empty version installs the newest).
             assert re.search(r'npm install -g --ignore-scripts "@[a-z-]+/[a-z-]+@\$\{[A-Z_]+:\?\}"', code), (p.name, code)
-    assert sorted(installs) == ["claude-review.yml", "engine-isolation-canary.yml"]
+    assert sorted(installs) == ["engine-isolation-canary.yml"]
 
 
 def test_dependabot_moves_the_pins_with_a_seven_day_cooldown():

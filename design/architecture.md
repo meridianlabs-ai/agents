@@ -1,5 +1,12 @@
 # Meridian agent infrastructure — design & history
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). This document is kept as the record of their design and of
+> the composites that workflows in other repositories still call. Its
+> descriptions of the removed workflows are history.
+
 This document records *why* the agent infrastructure is shaped the way it is —
 the constraints, the alternatives considered, and the tradeoffs taken. The
 README covers *how to use* it; this covers *why it's built this way*, so future
@@ -1887,7 +1894,7 @@ non-collaborator's `@claude` on a public repo's behind PR produce a
 machine-account merge push and a CI re-run: a deterministic, low-harm payload,
 but a write reachable without write access that did not exist before. The
 trigger check now verifies write access itself (issue #92 — see
-auto-agent.md → Trigger surface), so an outsider never reaches the sync step;
+the @auto design's Trigger surface, removed 2026-12-01, in git history), so an outsider never reaches the sync step;
 the fence stays as defense in depth. A declined or never-started agent leaves
 the merge on the runner for the next authorized run. That push
 also posts the `@review` re-review request on a successful `@auto` run: the
@@ -2076,7 +2083,7 @@ substring collision in trigger gates). Design choices:
   findings serially — one per round — which burned a whole review→fix round per
   finding and pushed multi-issue PRs into escalation. Batching lets the fixer
   clear them in one round. Some tail is irreducible (a finding only visible
-  after an earlier fix lands), which is what the round cap in auto-agent.md
+  after an earlier fix lands), which is what the @auto round cap (removed 2026-12-01, in git history)
   absorbs.
 
 ### Why no automatic reviewer → fixer loop
@@ -2095,7 +2102,7 @@ The loop is: reviewer posts → human triages → `@claude address the feedback`
 **on the PR** (so the dev agent pushes to the existing branch rather than
 spawning a new one from the issue).
 
-The `@auto` agent ([auto-agent.md](auto-agent.md)) deliberately revisits this
+The `@auto` agent (its design doc was removed 2026-12-01, in git history) deliberately revisited this
 decision — automating the review→fix loop, with the human gate replaced by a
 hard round cap (10) plus a no-progress check, an `auto`-label kill-switch, and
 opt-in-only triggering.
@@ -2241,11 +2248,11 @@ artifact — the transcript is not uploaded (see No transcript artifacts).
   [scheduled-tests-on-fork.md](scheduled-tests-on-fork.md); not yet implemented.
 - **`meridian-claude` machine account** — enables board assignment
   (`assignee_trigger`) and automated upstream PR promotion. The identity that
-  powers `@auto` ([auto-agent.md](auto-agent.md)): a non-`GITHUB_TOKEN` PAT is
+  powers `@auto`: a non-`GITHUB_TOKEN` PAT is
   the only way an agent-opened PR triggers CI and `@review`. (Provisioned as
-  `marvin` — see [auto-agent.md].) Authorizing it upstream + a workflow there
+  `marvin`.) Authorizing it upstream + a workflow there
   would let `@review` run directly on `UKGovernmentBEIS/inspect_ai` PRs —
-  designed in [upstream-review.md](upstream-review.md); not rolled out.
+  designed in upstream-review.md (removed 2026-12-01, in git history); not rolled out.
 - **Shared CLAUDE.md/AGENTS.md across repos** — designed in
   [shared-instructions.md](shared-instructions.md); not yet implemented.
 - **Agent work tracking on Atlas** — agents maintain each issue's pipeline stage

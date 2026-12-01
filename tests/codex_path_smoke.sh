@@ -11,9 +11,8 @@
 #
 # SMOKE_USER=claude-agent runs the same cases for the Claude jobs' agent user
 # (the default is codex): every probe, ownership and refusal names that user,
-# codex-usage is skipped, and step 4b checks that the launcher's root-owned
-# /opt/meridian-agent/bin passes the check on the job PATH and cannot be
-# planted into.
+# and step 4b checks that the launcher's root-owned /opt/meridian-agent/bin
+# passes the check on the job PATH and cannot be planted into.
 #
 # What it establishes, in order (every step logs what it did; any failure
 # exits non-zero):
@@ -43,8 +42,7 @@
 #      protected directories (must fail).
 #   6. `reclaim-codex-workspace` — its nested check (no protect), then its
 #      script — completes with real sudo/pkill, restores the config, and none
-#      of the planted files ran. Then `codex-usage` and `unresolved-merge-guard`
-#      complete the same way.
+#      of the planted files ran.
 #
 # It does not run codex-action or codex itself (no API key, and the boundary
 # under test is the runner-side PATH, not the model). The workflow's
@@ -245,15 +243,8 @@ env "${reclaim_env[@]}" /bin/bash -c "$(lift reclaim-codex-workspace 1)"
 grep -q TAMPERED "$GITHUB_WORKSPACE/.git/config" && fail "config not restored"
 grep -q 'fsmonitor = false' "$GITHUB_WORKSPACE/.git/config" || fail "pins not appended"
 stat -c '%A %U:%G %n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/.git"
-say "6b. codex-usage (no sessions: reports nothing) and the guard"
-summary=$RUNNER_TEMP/smoke-summary.md; out=$RUNNER_TEMP/smoke-output.txt; : >"$summary"; : >"$out"
-if [ "$U" = codex ]; then CODEX_HOME_DIR=/home/codex/.codex REQ_MODEL='' REQ_EFFORT='' SYSTEM_PATH="$SYSTEM_PATH" GITHUB_STEP_SUMMARY="$summary" GITHUB_OUTPUT="$out" /bin/bash -c "$(lift codex-usage 1)"; fi
-CONFLICTS='' GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_COMMON_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_CONFIG_GLOBAL=/dev/null \
-  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=false SYSTEM_PATH="$SYSTEM_PATH" /bin/bash -c "$(lift unresolved-merge-guard 1)"
-
-say "6c. and once more with the planted venv FIRST on this shell's PATH — the pins hold even then"
+say "6b. and once more with the planted venv FIRST on this shell's PATH — the pins hold even then"
 /usr/bin/env PATH="$GITHUB_WORKSPACE/.venv/bin:$job_path" "${reclaim_env[@]}" /bin/bash -c "$(lift reclaim-codex-workspace 1)"
-[ "$U" != codex ] || PATH="$GITHUB_WORKSPACE/.venv/bin:$job_path" CODEX_HOME_DIR=/home/codex/.codex REQ_MODEL='' REQ_EFFORT='' SYSTEM_PATH="$SYSTEM_PATH" GITHUB_STEP_SUMMARY="$summary" GITHUB_OUTPUT="$out" /bin/bash -c "$(lift codex-usage 1)"
 
 if [ -e "$hijack_log" ]; then cat "$hijack_log"; fail "a planted file ran"; fi
 say "no planted file ran. smoke passed."

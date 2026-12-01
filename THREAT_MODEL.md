@@ -3,6 +3,19 @@
 The trust boundaries, guarantees and by-design decisions of the workflows in
 this repository. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
+**Status, 2026-12-01.** The reusable agent workflows (`claude.yml`,
+`claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+stubs, the Atlas sync and the local skills under `skills/` were removed
+(decision: Ransom, 2026-12-01). What
+follows still describes them; read it as the shape the remaining composites
+(`create-codex-user`, `claude-agent-launcher`, `reclaim-codex-workspace`,
+`import-codex-final`, `emit-landing`, `land` and the rest) implement for
+the workflows in other repositories that call them. The Claude GitHub App
+is no longer kept suspended between Claude Security scans (decision:
+Ransom, 2026-12-01), so the scan-window statements below no longer hold:
+while the App is installed, any job in a scanned repository with
+`id-token: write` can mint its token.
+
 ## Trust boundaries
 
 Untrusted: the content of any pull request and every fork head; the text of
@@ -311,8 +324,8 @@ text are checked by the tests under `tests/`.
   trigger, not the merge commit the run built, and not the base tip it
   merged, since the API carries none of them. Those limits are accepted as
   the loop's, and two PRs sharing a head fail closed until one is closed and
-  a new commit pushed (decision: Ransom, 2026-09-22; design/auto-agent.md →
-  Binding the failed run to its PR → Decisions).
+  a new commit pushed (decision: Ransom, 2026-09-22; the @auto design's
+  Binding the failed run to its PR → Decisions, removed 2026-12-01, in git history).
 
 ## By design, not a finding
 
@@ -470,12 +483,6 @@ text are checked by the tests under `tests/`.
   from its own label read, which leaves an External proxy issue's stage
   move as the one board write a forged review manifest can choose. A human
   reads every review.
-
-## Local skills
-
-The skills under `skills/` run in a maintainer's own session with their
-`gh` login, not in CI. Their trust model is
-[skills/THREAT_MODEL.md](skills/THREAT_MODEL.md).
 
 ## Adding or changing a workflow
 

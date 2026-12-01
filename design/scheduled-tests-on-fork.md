@@ -1,5 +1,11 @@
 # Migrating the scheduled inspect tests to the fork — design (proposed)
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01). This plan relies on the fork's dev agent opening fix PRs,
+> which no longer runs. It is not current.
+
 **Status: proposed, not yet implemented.** This documents the plan to move the
 scheduled slow/integration tests for inspect_ai (and their failure triage) from
 `meridianlabs-ai/actions` onto the `meridian` branch of the

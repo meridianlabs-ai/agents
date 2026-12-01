@@ -1,5 +1,13 @@
 # The codex engine (`engine:codex`)
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs and the hourly Atlas sync were removed (decision: Ransom,
+> 2026-12-01), and with them the codex engine. The codex parts of the
+> remaining composites (`create-codex-user`, `reclaim-codex-workspace`,
+> `import-codex-final`) are still tested by the canary. This document is
+> history.
+
 Status: v1, built 2026-08-31 (decision: Ransom). OpenAI Codex as an
 alternative engine for the dev agent, the reviewer, and both @auto
 loops — selected per issue/PR by label, defaulting to Claude.

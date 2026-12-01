@@ -2,8 +2,8 @@
 # finding 4629153; called by engine-isolation-canary.yml, which passes two
 # synthetic repository secrets — CANARYA-<hex> and CANARYB-<hex>, never a
 # real key). A reusable workflow with three jobs, the same shape as the four
-# agent workflows (a caller stub passing secrets to a called workflow whose
-# jobs may or may not reference them):
+# agent workflows had (removed 2026-12-01): a caller stub passing secrets to
+# a called workflow whose jobs may or may not reference them.
 #
 #   referencing-skipped-step  references CANARY_A in a step whose `if:` is
 #                             false — the pre-fix shape of the Claude job
@@ -47,8 +47,8 @@ jobs:
         with:
           persist-credentials: false
       # Never true (a run always has an id), but not a constant either, so
-      # the runner evaluates it at step time exactly as the agent workflows'
-      # `engine == 'codex'` used to be evaluated.
+      # the runner evaluates it at step time exactly as the removed agent
+      # workflows' `engine == 'codex'` used to be evaluated.
       - name: A step that is never run but references sentinel A
         if: github.run_id == ''
         env:

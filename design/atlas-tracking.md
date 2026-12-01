@@ -1,13 +1,18 @@
 # Agent work tracking on Atlas (design)
 
+> **Status, 2026-12-01:** the reusable agent workflows (`claude.yml`,
+> `claude-review.yml`, `claude-auto.yml`, `claude-auto-review.yml`), their
+> caller stubs, the hourly Atlas sync and the local skills under `skills/`
+> (`/import`, `/promote`, `/checkout`, `/post-upstream-review`,
+> `/merge-approved-prs`, `/resolve-board` and its chip sweep) were removed
+> (decision: Ransom, 2026-12-01). Board stages no longer move
+> automatically. This document is history.
+
 This document designs how agent-driven work becomes **visible** — on a board, an
 issue list, and a dashboard — by maintaining each issue's pipeline stage on the
 org's **Atlas** GitHub Project as work progresses. It builds on the existing
-agents ([`claude.yml`](../.github/workflows/claude.yml),
-[`claude-review.yml`](../.github/workflows/claude-review.yml),
-[`claude-auto.yml`](../.github/workflows/claude-auto.yml)); read
-[auto-agent.md](auto-agent.md) first — most stage transitions hang off the same
-lifecycle events that drive `@auto`.
+agents (`claude.yml`, `claude-review.yml`, `claude-auto.yml`); most stage
+transitions hang off the same lifecycle events that drove `@auto`.
 
 Status: **designed, not built.** Recorded so implementation doesn't relitigate
 the model.
@@ -213,7 +218,7 @@ promotes work by opening an **upstream** PR (`UKGovernmentBEIS/inspect_ai`), and
 - **The upstream tail needs a poll, not events.** Upstream isn't our repo, so we
   can't hook its reviews/merge (and can't push workflows into it — even the
   narrower authorize-marvin-upstream idea in
-  [upstream-review.md](upstream-review.md) is unbuilt). Instead a scheduled job
+  upstream-review.md, removed 2026-12-01, in git history, was never built). Instead a scheduled job
   in the fork (reuse the existing **Sync upstream** cadence) reads upstream's
   *public* PR state — matching on the shared head branch `meridianlabs-ai:<branch>`
   as the join key — and advances the fork issue's stage from the upstream PR's
@@ -480,7 +485,7 @@ comment and clear the stage by hand.
 The inverse of promotion's entry point: an issue reported **upstream** that we
 want `@auto` to work. The agents have no upstream write access and the
 workflows live on the fork, so the work must anchor on a fork issue. The
-`/import` skill ([skills/import/SKILL.md](../skills/import/SKILL.md)) creates
+`/import` skill (`skills/import/SKILL.md`, removed 2026-12-01 and in git history) creates
 that mirror:
 
 - Title copied; body = machine-readable first line `Upstream issue: <url>`
@@ -770,7 +775,7 @@ Stable IDs to bake in as constants (queried at setup, not per-run):
   flags, and `External` (upstream PR under review; see
   [External review tracking](#external-review-tracking)). A one-time script — or
   fold into
-  [`scripts/enable-claude.sh`](../scripts/enable-claude.sh) so newly-onboarded
+  `scripts/enable-claude.sh` (removed 2026-12-01) so newly-onboarded
   repos get them.
 - **No auto-add workflow needed.** `set-stage` puts agent-touched issues on the
   board itself, and most items are created on Atlas directly anyway. A Projects
@@ -789,9 +794,8 @@ Stable IDs to bake in as constants (queried at setup, not per-run):
 4. Fork: the local promote skill (updates `Sign-off`), then the upstream `→ Done`
    sync as a backstop. **Both built**: the sync is the hourly `atlas-sync.yml`
    in THIS repo (migrated from the fork 2026-08-26); the promote skill is
-   [skills/promote/SKILL.md](../skills/promote/SKILL.md) (canonical here,
-   available in either reader through the links described in
-   [Local skills](../README.md#local-skills)). The skill is idempotent — running it on an already-promoted issue
+   `skills/promote/SKILL.md`, removed 2026-12-01 and in git history (canonical here,
+   available in either reader through the links the README described)). The skill is idempotent — running it on an already-promoted issue
    verifies/heals the four bookkeeping items instead of duplicating.
 
 ## Deferred

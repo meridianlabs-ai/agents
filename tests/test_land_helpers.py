@@ -23,7 +23,6 @@ ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / ".github" / "actions" / "land" / "lib.sh"
 EMIT = ROOT / ".github" / "actions" / "emit-landing" / "action.yml"
 LAND = ROOT / ".github" / "actions" / "land" / "action.yml"
-CLAUDE = ROOT / ".github" / "workflows" / "claude.yml"
 
 
 def sh(*cmd, cwd=None, check=True, env=None):
@@ -211,50 +210,21 @@ def test_defang_str_strips_newlines_and_triggers():
 #
 # Every string a consumer keys on in a machine-account comment must be broken
 # by `defang` or be text land itself appends after it — otherwise an agent
-# body, posted verbatim as the machine account, can pose as it. The consumers:
-# pr-feedback-context's anchors and filter, atlas_sync's reopen record, and
-# the loop gates (the two loop workflows and the stubs that start them). A
-# consumer that adds a marker the de-fang misses fails here.
+# body, posted verbatim as the machine account, can pose as it. The
+# consumers in this repository (pr-feedback-context, the Atlas sync and the
+# loop workflows) were removed (decision: Ransom, 2026-12-01); the markers
+# they keyed on are kept here so the de-fang keeps breaking them.
 
-PR_FEEDBACK_CONTEXT = ROOT / ".github" / "actions" / "pr-feedback-context" / "action.yml"
-CONSUMERS = [PR_FEEDBACK_CONTEXT,
-             ROOT / ".github" / "workflows" / "claude-auto.yml",
-             ROOT / ".github" / "workflows" / "claude-auto-review.yml",
-             *sorted((ROOT / ".github" / "workflows").glob("*-stub.yml")),
-             *sorted((ROOT / "examples").glob("*.yml"))]
+CONSUMER_MARKERS = ("claude-review-comment", "claude-review-summary", "claude-review-verdict:", "auto-handoff",
+                    "auto-review-rounds", "auto-fix-attempts", "auto-review-head:", "auto-converged",
+                    "model-provenance", "Reopened — upstream PR", "dev-agent-status")
 # Markers land writes itself around the de-fanged body, and where it does.
 LAND_APPENDED = {"model-provenance": "{ printf '<!-- model-provenance -->\\n'; cat \"$RUNNER_TEMP/prov-body.md\"; }"}
 
 
-def consumer_markers() -> set:
-    found = set()
-    for f in CONSUMERS:
-        text = f.read_text()
-        found |= set(re.findall(r"<!--\s*([A-Za-z][A-Za-z0-9:_-]*)", text))
-        # Alternations inside one marker regex: `<!-- (a|b|c[^>]*) -->`.
-        for alt in re.findall(r"<!-- \(([^)]*)\) -->", text):
-            found |= {a.split("[")[0] for a in alt.split("|")}
-        # Markers matched without their comment delimiters (the review-fix
-        # gate's `sed -n 's/.*claude-review-verdict:…`).
-        found |= set(re.findall(r"claude-review-[a-z]+:", text))
-    # pr-feedback-context's anchor regex: any non-HTML alternatives (none
-    # since the codex footer was dropped, 2026-09-30).
-    for pattern in re.findall(r'test\("([^"]*<!--[^"]*)"\)', PR_FEEDBACK_CONTEXT.read_text()):
-        found |= {a for a in pattern.split("|") if a and not a.startswith("<!--") and not set(a) & set("()[]")}
-    src = (ROOT / ".github" / "scripts" / "atlas_sync.py").read_text()
-    found.add(re.search(r'return f"(Reopened[^{]*)\{url\}', src).group(1).strip())
-    return found
-
-
 def test_every_consumer_marker_is_broken_by_the_defang_or_appended_by_land(tmp_path):
-    markers = consumer_markers()
-    # The extraction finds what it must, so an empty list cannot pass.
-    for must in ("claude-review-comment", "claude-review-summary", "claude-review-verdict:", "auto-handoff",
-                 "auto-review-rounds", "auto-fix-attempts", "auto-review-head:", "auto-converged", "model-provenance",
-                 "Reopened — upstream PR", "dev-agent-status"):
-        assert must in markers, (must, sorted(markers))
     land = LAND.read_text()
-    for m in sorted(markers):
+    for m in CONSUMER_MARKERS:
         src = tmp_path / "in.md"
         src.write_text(f"{m}\nquote: <!-- {m} --> and {m.upper()}\n")
         r = bash_lib(f"defang '{src}' '{tmp_path / 'out.md'}'")
@@ -1773,15 +1743,13 @@ def test_workflows_step_gates_the_push_and_reaches_the_report():
     assert "TRUSTED_START: ${{ inputs.start-sha }}" in block
     fetch = step_block(text, "fetch", indent=4)
     # The base a NEW branch is listed against: the PR's base, else the branch
-    # the caller's trusted configuration cuts issue branches from (claude.yml
-    # forwards its `base_branch`: the inspect_ai fork's `main`, not its
-    # `meridian` default with the extra workflow files), else the default.
+    # the caller's trusted configuration cuts issue branches from (the
+    # removed claude.yml forwarded its `base_branch`: the inspect_ai fork's
+    # `main`, not its `meridian` default with the extra workflow files), else
+    # the default.
     assert "BASE: ${{ steps.lookup.outputs.base || inputs.base-branch || inputs.default-branch || steps.lookup.outputs.default_branch }}" in fetch
     assert '"refs/heads/$BASE:refs/land/base"' in fetch and 'echo "base_sha=$base_sha"' in fetch
     assert 'echo "remote_sha=$remote"' in fetch
-    land_call = step_block(CLAUDE.read_text(), "land")
-    assert "uses: meridianlabs-ai/agents/.github/actions/land@main" in land_call
-    assert "base-branch: ${{ inputs.base_branch }}" in land_call
     lookup = step_block(text, "lookup", indent=4)
     assert lookup.splitlines()[1].strip() == "if: inputs.pr-number != '' || inputs.default-branch == ''"
     assert "--json headRefName,baseRefName" in lookup

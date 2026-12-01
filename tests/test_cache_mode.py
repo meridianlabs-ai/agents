@@ -1,24 +1,21 @@
 """Agent jobs get read-only Actions cache access (Claude Security 4629157;
 design/agent-cache-scope.md).
 
-Every reusable agent workflow declares top-level `cache-mode: read`, which
-GitHub enforces on the token of each of its jobs: an agent job can restore
-the caller's caches but never save one, in any scope, on any trigger,
-whatever the caller's claude-setup nests and whatever the agent runs. These
-are structural checks on the workflow text (PyYAML is not a test
-dependency), one per rule the design relies on:
+A called workflow that declares top-level `cache-mode: read` has GitHub
+enforce it on the token of each of its jobs: a job can restore the caller's
+caches but never save one, in any scope, on any trigger. The reusable agent
+workflows and their stubs that relied on this were removed (decision:
+Ransom, 2026-12-01); other repositories' agent workflows still declare the
+same key, and the canary keeps checking the platform behaviour. These are
+structural checks on the workflow text (PyYAML is not a test dependency):
 
-- each of the four agent workflows has exactly one column-0
-  `cache-mode: read`, before `jobs:`, and no job in them sets its own
-  `cache-mode` (a job-level key would override the workflow's);
 - no `cache-mode` in `.github/workflows/` or `examples/` is anything but
   `read` or `none`, at any indentation, except the canary's positive
   control, listed by file and job;
-- every calling job in the example stubs and this repo's own stubs caps its
-  call at `cache-mode: read`, so a future write-capable declaration here
-  would fail a copied caller's validation instead of being granted;
-- the canary's called workflow declares the same line as the agent
-  workflows, and its calling job, like a caller stub's, sets none;
+- the canary's called workflow has exactly one column-0
+  `cache-mode: read`, before `jobs:`, and no job in it sets its own (a
+  job-level key would override the workflow's), and its calling job, like
+  a caller stub's, sets none;
 - the canary's `Check` step, lifted and run against a stub `gh` and `curl`,
   is green only when exactly the control entry exists and restores, each
   job's "Set up job" line shows its mode, and the probe's log shows the
@@ -28,27 +25,14 @@ dependency), one per rule the design relies on:
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_review_fix_gate import STEP_BASH, lift_step  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 EXAMPLES = ROOT / "examples"
 
-AGENT_WORKFLOWS = ["claude.yml", "claude-auto.yml", "claude-auto-review.yml", "claude-review.yml"]
-STUBS = [
-    EXAMPLES / "claude-stub.yml",
-    EXAMPLES / "claude-auto-stub.yml",
-    EXAMPLES / "claude-review-stub.yml",
-    WORKFLOWS / "claude-stub.yml",
-    WORKFLOWS / "claude-auto-stub.yml",
-    WORKFLOWS / "claude-review-stub.yml",
-]
 CANARY = "cache-mode-canary.yml"
 CANARY_REUSABLE = "cache-mode-canary-reusable.yml"
 
@@ -58,6 +42,27 @@ WRITE_EXCEPTIONS = {(CANARY, "control"): "write"}
 
 CACHE_MODE = re.compile(r"^(?P<indent>\s*)cache-mode\s*:\s*(?P<value>.*?)\s*(?:#.*)?$")
 JOB = re.compile(r"^  (?P<job>[A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?$")
+STEP_BASH = ("bash", "--noprofile", "--norc", "-e", "-c")
+
+
+def lift_step(workflow: Path, anchor: str) -> str:
+    """A step's bash, lifted from the workflow by text (PyYAML is not a test
+    dependency): the block scalar under the first `run: |` after the anchor
+    line is every following line indented past the `run:` key, up to the
+    first that is not."""
+    lines = workflow.read_text().splitlines()
+    start = lines.index(anchor)
+    run_at = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
+    indent = len(lines[run_at]) - len(lines[run_at].lstrip()) + 2
+    body = []
+    for line in lines[run_at + 1:]:
+        if line.strip() == "":
+            body.append("")
+        elif line.startswith(" " * indent):
+            body.append(line[indent:])
+        else:
+            break
+    return "\n".join(body) + "\n"
 
 
 def cache_mode_lines(path):
@@ -88,25 +93,7 @@ def top_level_keys(path):
             if re.match(r"^[A-Za-z][A-Za-z0-9_-]*:", line)]
 
 
-def calling_jobs(path):
-    """Jobs of a stub that call an agent workflow: {job: body lines}."""
-    jobs, job, in_jobs = {}, None, False
-    for line in path.read_text().splitlines():
-        if line.startswith("jobs:"):
-            in_jobs = True
-            continue
-        if not in_jobs:
-            continue
-        if m := JOB.match(line):
-            job = m["job"]
-            jobs[job] = []
-        elif job:
-            jobs[job].append(line)
-    return {j: body for j, body in jobs.items()
-            if any(re.match(r"^    uses: meridianlabs-ai/agents/\.github/workflows/", l) for l in body)}
-
-
-@pytest.mark.parametrize("name", AGENT_WORKFLOWS + [CANARY_REUSABLE])
+@pytest.mark.parametrize("name", [CANARY_REUSABLE])
 def test_workflow_declares_read_before_jobs(name):
     path = WORKFLOWS / name
     lines = cache_mode_lines(path)
@@ -117,7 +104,7 @@ def test_workflow_declares_read_before_jobs(name):
     assert top[0][0] < jobs_line, f"{name}: `cache-mode` must precede `jobs:` (line {jobs_line})"
 
 
-@pytest.mark.parametrize("name", AGENT_WORKFLOWS + [CANARY_REUSABLE])
+@pytest.mark.parametrize("name", [CANARY_REUSABLE])
 def test_no_job_overrides_the_workflow_key(name):
     overrides = [(n, job, value) for n, indent, value, job in cache_mode_lines(WORKFLOWS / name) if indent]
     assert not overrides, f"{name}: a job-level `cache-mode` overrides the workflow's: {overrides}"
@@ -137,15 +124,6 @@ def test_no_write_capable_cache_mode_anywhere():
     assert not bad, "write-capable or non-literal cache-mode:\n" + "\n".join(bad)
     # The exception list names real lines; a stale entry would hide nothing.
     assert seen_exceptions == set(WRITE_EXCEPTIONS)
-
-
-@pytest.mark.parametrize("path", STUBS, ids=lambda p: str(p.relative_to(ROOT)))
-def test_stub_calling_jobs_cap_at_read(path):
-    jobs = calling_jobs(path)
-    assert jobs, f"{path.name}: no job calls an agent workflow"
-    for job, body in jobs.items():
-        modes = [l for l in body if re.match(r"^    cache-mode\s*:", l)]
-        assert modes == ["    cache-mode: read"], f"{path.name} job {job}: want `cache-mode: read`, got {modes}"
 
 
 def test_canary_calls_like_a_stub():

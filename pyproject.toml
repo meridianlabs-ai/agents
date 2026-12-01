@@ -1,6 +1,5 @@
 # PyYAML for the Dependabot merge job (dependabot-merge.yml) and its tests;
-# development tools for this repository's tests (tests.yml) and its dogfood
-# stubs' provisioning. Not a package: with no [build-system], uv installs
+# development tools for this repository's tests (tests.yml). Not a package: with no [build-system], uv installs
 # only the dependencies.
 [project]
 name = "meridian-agents"

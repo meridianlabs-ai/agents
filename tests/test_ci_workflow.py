@@ -1,19 +1,12 @@
-"""The repo's own CI workflow (.github/workflows/tests.yml), the @auto stub
-that watches it (.github/workflows/claude-auto-stub.yml), and the dogfood
-stubs' provisioning recipe for that suite.
+"""The repo's own CI workflow (.github/workflows/tests.yml) and the canary
+step that stages the caller fixtures.
 
 tests.yml runs this suite on every PR and push to main with no secrets: a
 read-only job token, no `secrets.` reference, no `pull_request_target`, a
 checkout that persists no credential (AGENTS.md → No git credential is ever
 written to the workspace), and nothing that could start an agent. The
-dogfood @auto stub is examples/claude-auto-stub.yml with its REQUIRED EDIT
-made: its `workflow_run` names tests.yml's `name:`.
-
-Every job in the three dogfood stubs calls a reusable agent workflow and sets
-the same `provision` recipe: uv.lock's dev group (pytest and pytest-xdist) on
-tests.yml's Python, what tests.yml installs, so `python3 -m pytest -n auto`
-runs as the agent user (decision: Ransom, 2026-09-24). The examples keep the
-recipe commented.
+dogfood stubs that watched it were removed with the agent workflows they
+called (decision: Ransom, 2026-12-01).
 """
 
 import re
@@ -22,15 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 TESTS_YML = WORKFLOWS / "tests.yml"
-AUTO_STUB = WORKFLOWS / "claude-auto-stub.yml"
-AUTO_EXAMPLE = ROOT / "examples" / "claude-auto-stub.yml"
-STUBS = ("claude-stub.yml", "claude-review-stub.yml", "claude-auto-stub.yml")
-REUSABLE_CALL = re.compile(
-    r"    uses: meridianlabs-ai/agents/\.github/workflows/(claude|claude-review|claude-auto|claude-auto-review)\.yml@main"
-)
-# The dogfood recipe with the comment above it, as the auto stub carries it
-# in both jobs (set aside when comparing the stub with the example).
-RECIPE_BLOCK = re.compile(r"^      # This repo's own recipe .*\n(?:      # .*\n)*      provision: \|\n(?:        .*\n)+", re.M)
 
 
 def code_lines(text):
@@ -47,11 +31,6 @@ def top_level_block(text, key):
             break
         block.append(line)
     return block
-
-
-def workflow_name(text):
-    (name,) = re.findall(r"^name: (.+)$", text, re.M)
-    return name
 
 
 def test_tests_workflow_runs_the_suite_on_every_pr_and_push_to_main():
@@ -97,83 +76,6 @@ def test_tests_workflow_pins_actions_by_sha_and_starts_no_agent():
     for ref in uses:
         assert re.fullmatch(r"(actions/[a-z-]+|astral-sh/setup-uv)@[0-9a-f]{40} # v\S+", ref), ref
     assert not [line for line in code if re.search(r"\bgh\b|@claude|@review|@auto", line)]
-
-
-def test_own_auto_stub_is_the_example_watching_the_tests_workflow():
-    stub = AUTO_STUB.read_text()
-    example = AUTO_EXAMPLE.read_text()
-    watched = re.findall(r"^    workflows: (.+)$", stub, re.M)
-    assert watched == [f'["{workflow_name(TESTS_YML.read_text())}"]']
-
-    def body(text):
-        # from `name:` on, the watched-workflow line and its comment set aside
-        text = text[text.index("\nname: Claude Auto\n"):]
-        text = re.sub(r"^    workflows: .+\n", "", text, flags=re.M)
-        return re.sub(r"^    # .*CI workflow.*\n", "", text, flags=re.M)
-
-    # and this repo's `provision` recipe, which the example leaves commented
-    stub, recipes = RECIPE_BLOCK.subn("", stub)
-    assert recipes == 2
-    # and its tier-2 opt-in, which the example leaves commented in each job
-    # (decision: Ransom, 2026-09-24)
-    stub, opt_ins = re.subn(r"^      allow_build_config: true\n", "      # allow_build_config: true\n", stub, flags=re.M)
-    assert opt_ins == 2
-    assert body(stub) == body(example)
-    # both halves of @auto, as in the example
-    jobs = top_level_block(stub, "jobs")
-    assert [line for line in jobs if re.fullmatch(r"  [a-z-]+:", line)] == ["  ci-fix:", "  review-fix:"]
-
-
-def jobs_by_name(text):
-    """{job: its code lines} for every job of the workflow."""
-    jobs, name = {}, None
-    for line in top_level_block(text, "jobs"):
-        m = re.fullmatch(r"  ([a-z-]+):", line)
-        if m:
-            name = m.group(1)
-            jobs[name] = []
-        else:
-            jobs[name].append(line)
-    return jobs
-
-
-def provision_recipe(job):
-    """The job's `with: provision: |` recipe lines, or None when unset."""
-    if "      provision: |" not in job:
-        return None
-    i = job.index("      provision: |")
-    assert "    with:" in job[:i]
-    recipe = []
-    for line in job[i + 1:]:
-        if not line.startswith("        "):
-            break
-        recipe.append(line[8:])
-    return recipe
-
-
-def test_own_stubs_provision_the_tests_workflows_tools_in_every_job():
-    ci = TESTS_YML.read_text()
-    (python,) = re.findall(r'^          python-version: "([0-9.]+)"$', ci, re.M)
-    # what tests.yml installs before `python3 -m pytest -n auto`: uv.lock's
-    # dev group (pytest and pytest-xdist), on the same Python
-    assert f"      - run: uv sync --locked --python {python}" in code_lines(ci)
-    expected = [f"uv sync --frozen --python {python}"]
-    for stub in STUBS:
-        jobs = jobs_by_name((WORKFLOWS / stub).read_text())
-        assert jobs, stub
-        for name, job in jobs.items():
-            # every job calls a reusable agent workflow, so every job runs an
-            # agent that needs the suite's tools
-            assert [line for line in job if REUSABLE_CALL.fullmatch(line)], (stub, name)
-            assert provision_recipe(job) == expected, (stub, name)
-
-
-def test_examples_leave_the_provision_recipe_commented():
-    for example in STUBS:
-        jobs = jobs_by_name((ROOT / "examples" / example).read_text())
-        calling = [job for job in jobs.values() if any(REUSABLE_CALL.fullmatch(line) for line in job)]
-        assert calling, example
-        assert all(provision_recipe(job) is None for job in calling), example
 
 
 def stage_fixture_script() -> str:
