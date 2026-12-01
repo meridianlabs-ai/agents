@@ -103,8 +103,9 @@ local skills were removed with their tests (decision: Ransom, 2026-12-01).
   `workflows` step refuses a mode or type change with the same blob
   (4773337) and reads a path starting with `:` literally (4773336), and
   `import_candidates` follows the CLI's import rule (4774319).
-- `test_app_token_minting.py` — the landing smoke example mints the
-  machine account's token unconditionally, as a land job must; no workflow
+- `test_app_token_minting.py` — the landing smoke example needs no
+  secret: it uses its land job's own token, with write scopes granted only
+  to that job; no workflow
   or composite hardcodes the User's identity in a `git config`; the retired
   PAT is named by no tracked file outside `design/`. It also holds the text
   helpers (`jobs`, `steps`, `code_lines`) the other structural checks share.

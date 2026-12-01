@@ -32,7 +32,7 @@ updates:
           - "openai/codex-action"
 
   # The npm packages the agent jobs install (openai/codex-action's CLI and
-  # proxy, the reviewer's sandbox-runtime), at the exact versions in
+  # proxy), at the exact versions in
   # npm-pins/package.json. Same cooldown as above. One weekly PR: codex
   # releases most days. Before merging a codex bump, check that
   # @openai/codex-responses-api-proxy has the same version (codex-action

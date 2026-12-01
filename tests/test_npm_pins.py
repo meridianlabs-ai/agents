@@ -1,17 +1,17 @@
 """The `npm-pins` composite and the npm installs it versions.
 
 The codex jobs ran openai/codex-action with no `codex-version`, so each run
-installed the newest @openai/codex and @openai/codex-responses-api-proxy,
-and the reviewer's sandbox step installed the newest
-@anthropic-ai/sandbox-runtime as root. Both now take an exact version from
+installed the newest @openai/codex and @openai/codex-responses-api-proxy.
+They now take an exact version from
 `.github/actions/npm-pins/package.json`, which Dependabot moves with a 7-day
 cooldown. The composite's step is lifted from its action.yml and run against
 the real manifest and against ranges, tags and missing entries (each
 refused). Structural checks: the canary's codex-action step passes the
 pinned version; no workflow or composite runs `npm install` without a
 version; Dependabot watches the manifest with the cooldown. The checks on
-the removed agent workflows' codex-action and sandbox steps went with them
-(decision: Ransom, 2026-12-01).
+the removed agent workflows' codex-action and sandbox steps went with them,
+and so did the reviewer's @anthropic-ai/sandbox-runtime pin (decision:
+Ransom, 2026-12-01).
 """
 
 import json
@@ -35,7 +35,7 @@ from test_land_helpers import lift_run  # noqa: E402
 
 STEP = lift_run((PINS / "action.yml").read_text(), "    - id: read")
 EXACT = re.compile(r"^\d+\.\d+\.\d+$")
-PACKAGES = {"codex": "@openai/codex", "sandbox-runtime": "@anthropic-ai/sandbox-runtime"}
+PACKAGES = {"codex": "@openai/codex"}
 CODEX_ACTION = re.compile(r"        uses: openai/codex-action@[0-9a-f]{40} # v\S+\n        with:\n")
 
 
