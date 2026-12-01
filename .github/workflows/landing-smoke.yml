@@ -30,6 +30,10 @@
 name: landing smoke
 
 on:
+  # Verification copy only: the push trigger registers the workflow off the
+  # default branch; every job is skipped on it.
+  push:
+    branches: [scratch/landing-smoke-verify-228]
   workflow_dispatch:
     inputs:
       branch:
@@ -51,6 +55,7 @@ permissions:
 
 jobs:
   gate:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       # The run's START, read here before the agent job runs (finding
@@ -151,7 +156,7 @@ jobs:
 
   land:
     needs: [gate, agent]
-    if: always()
+    if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # The only job with write scopes: the push, the comment and the
     # refusal report run as this job's token.
