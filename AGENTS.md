@@ -38,21 +38,10 @@ Atlas sync were removed (decision: Ransom, 2026-12-01).
   in-progress state), so never branch-switch it — `git worktree add
   <scratch>/<name> -b <branch> origin/main`, work there, push, remove
   the worktree. Applies to every change, including quick doc PRs.
-- **This repo's work is tracked on the Atlas board** (org project 1,
-  `PVT_kwDOC7YMCM4BU68p`). When you open an issue or a STANDALONE PR here,
-  add it to the board in the same breath — and assign Ransom (`ransomr`):
-  the board's working views filter on `assignee:@me`, so an unassigned
-  item is invisible to him. Add with:
-  `gh api graphql -f query='mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' -f p=PVT_kwDOC7YMCM4BU68p -f c=<node_id>`.
-  If you notice an untracked open item, backfill it. (Deliberately
-  instructions, not a workflow: creators here are instruction-bound
-  sessions, and a board-add workflow would need org-PAT secrets on
-  pull_request_target for near-zero marginal coverage — decision: Ransom,
-  2026-08-26.) PRs fixing a tracked issue should say `Fixes #N`: closing
-  refs are NATIVE here (PRs base on the default branch, unlike the fork),
-  so GitHub creates the Development chip and closes the issue on merge —
-  no chip sweep involved; `Refs #N` stays for PRs that must not close
-  their issue. Stage moves and stage cleanup on close are manual.
+- **A PR that fixes an issue says `Fixes #N`.** Closing refs work
+  natively here (PRs base on the default branch, unlike the fork), so
+  GitHub links the issue and closes it on merge. Use `Refs #N` for a PR
+  that must not close its issue.
 - **Every PR requires agent review before merge**; include a short review
   summary in its PR description and address findings on the branch.
 - **No git credential is ever written to the workspace** (issue #61,
