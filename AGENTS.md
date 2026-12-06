@@ -44,6 +44,10 @@ Atlas sync were removed (decision: Ransom, 2026-12-01).
   that must not close its issue.
 - **Every PR requires agent review before merge**; include a short review
   summary in its PR description and address findings on the branch.
+- **Tests run.** Before opening any PR, run the tests that cover your
+  change, including any opt-in suites (slow, API-key, Docker) that cover it.
+  The PR description must state that you ran them, name them, and give their
+  results. A PR without that statement is not ready for review.
 - **No git credential is ever written to the workspace** (issue #61,
   2026-09-09): every checkout runs `persist-credentials: false`. A step
   that fetches or pushes authenticates through a step-scoped credential
