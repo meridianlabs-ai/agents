@@ -5,13 +5,11 @@
 Use GitHub's private vulnerability reporting on this repository:
 [Report a vulnerability](https://github.com/meridianlabs-ai/agents/security/advisories/new)
 (enabled 2026-09-18). Never open a public issue or pull request for a
-security problem: this repository is public, and its Dependabot merge job
-approves and merges PRs in other Meridian repositories, so a public report
-is a public exploit window.
+security problem: this repository is public, so a public report is a public
+exploit window.
 
 Include what you can of: the workflow or script involved; the event or
-trigger that reaches it; what an attacker controls (a PR head, a comment, a
-Dependabot PR); the write or credential it reaches; and a run link if you
+trigger that reaches it; what an attacker controls (a PR head, a comment); the write or credential it reaches; and a run link if you
 have one. Do not include a live token. A maintainer acknowledges the report
 in the advisory thread, confirms or disputes it against `main`, and fixes it
 through a pull request from a maintainer's machine. Disclosure is
@@ -19,8 +17,9 @@ coordinated with you in the same thread.
 
 ## What this repository is
 
-The Dependabot merge job, this repository's CI and design docs. The agent
-workflows and the composite actions they used were removed on 2026-12-01.
+This repository's CI and design docs. The agent workflows and the composite
+actions they used were removed on 2026-12-01, and the Dependabot merge job
+moved to meridianlabs-ai/actions on 2026-12-09.
 
 ## The Claude GitHub App
 
