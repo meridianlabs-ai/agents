@@ -1,16 +1,13 @@
 # agents
 
-Meridian's Dependabot merge job and a few design docs. Agent work runs from
+This repository's CI and a few design docs. Agent work runs from
 maintainers' workstations; the GitHub Actions agent workflows, the composite
 actions they used and the Atlas sync were removed (decision: Ransom,
-2026-12-01).
+2026-12-01). The Dependabot merge job moved to
+[meridianlabs-ai/actions](https://github.com/meridianlabs-ai/actions).
 
 ## Layout
 
-- `.github/workflows/dependabot-merge.yml` — the hourly Dependabot merge job
-  ([design/dependabot-merge.md](design/dependabot-merge.md)). Its rules are
-  in `.github/scripts/dependabot_merge.py` and its policy in
-  `.github/dependabot-merge-policy.yml`.
 - `.github/workflows/tests.yml` — this repository's CI: the unit tests in
   `tests/`.
 - `design/` — design docs.

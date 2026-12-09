@@ -8,19 +8,12 @@ implemented**; there is no shared block here yet.)
 
 ## What this repo is
 
-The Dependabot merge job, this repo's CI and design docs. Agent work runs
-from maintainers' workstations: the GitHub Actions agent workflows, the
-composite actions they used, the hosted canaries that tested them and the
-Atlas sync were removed (decision: Ransom, 2026-12-01).
+This repo's CI and design docs. Agent work runs from maintainers'
+workstations: the GitHub Actions agent workflows, the composite actions
+they used, the hosted canaries that tested them and the Atlas sync were
+removed (decision: Ransom, 2026-12-01). The Dependabot merge job moved to
+`meridianlabs-ai/actions` (2026-12-09).
 
-- `.github/workflows/dependabot-merge.yml` — the hourly Dependabot merge job
-  (`.github/scripts/dependabot_merge.py`, policy in
-  `.github/dependabot-merge-policy.yml`): as the GitHub App
-  `meridian-dependabot-merger`, whose key lives in the `main`-only
-  `dependabot-merger` environment, it approves and merges (or turns on
-  auto-merge for) the Dependabot PRs the policy allows, in every repository
-  the App is installed on. Design:
-  [design/dependabot-merge.md](design/dependabot-merge.md).
 - `.github/workflows/tests.yml` — this repo's CI (workflow `name: tests`): the
   full suite, `python3 -m pytest -n auto`, on every PR and push to main, with
   a read-only token and no secrets (see Testing a change).
@@ -98,9 +91,8 @@ before pushing any change to a workflow or script. CI runs the same command
 on every PR and every push to main (`.github/workflows/tests.yml`, check
 `tests / pytest`; no secrets, read-only token).
 
-The tests cover the workflows as text and the merge job's script against a
-fake `gh`. They do not cover a live run: GitHub's expression evaluation,
-the real actions and auth. The merge job's hourly runs show those.
+The tests cover the workflows as text. They do not cover a live run:
+GitHub's expression evaluation, the real actions and auth.
 
 ## Don't
 

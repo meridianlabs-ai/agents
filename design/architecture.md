@@ -8,13 +8,9 @@ App.
 
 Agent work runs from maintainers' workstations, not from GitHub Actions
 (decision: Ransom, 2026-12-01). No workflow here runs an agent or holds a
-model credential. Two workflows remain:
-
-- `dependabot-merge.yml`, the hourly Dependabot merge job, acting as the
-  GitHub App `meridian-dependabot-merger`
-  ([dependabot-merge.md](dependabot-merge.md)).
-- `tests.yml`, this repository's CI: the unit tests, with a read-only token
-  and no secrets.
+model credential. One workflow remains: `tests.yml`, this repository's
+CI, the unit tests, with a read-only token and no secrets. The hourly
+Dependabot merge job moved to `meridianlabs-ai/actions`.
 
 ## The inspect_ai fork
 
